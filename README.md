@@ -11,12 +11,10 @@ An Arduino/esp8266 library to direct interface Balboa GS100 hot tube control sys
 | PIN           | Description             | 
 | ------------- | ------------------------|
 | PIN 1         | 5 VDC                   |
-| PIN 2         | Functionality unclear!  |
-| PIN 3         | Functionality unclear!  |  
+| PIN 2         | Button Warm             |
+| PIN 3         | Button Light            |  
 | PIN 4         | GND                     |
 | PIN 5         | Display data            | 
 | PIN 6         | Clock                   |
-| PIN 7         | Functionality unclear!  |  
-| PIN 8         | Functionality unclear!  |
-
-?Button data?
+| PIN 7         | Button Jets (Pump)      |  
+| PIN 8         | Button Cool             |
