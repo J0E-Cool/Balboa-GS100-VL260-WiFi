@@ -7,7 +7,7 @@
  */
 
 
-#include "Balboa_GS_Interface.h" 
+#include "Balboa_GS100_Interface.h" 
 
 
 char serialMonitorInput       = 0;                  // Serial monitor data
