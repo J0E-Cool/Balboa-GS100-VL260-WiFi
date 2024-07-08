@@ -18,11 +18,11 @@ class BalboaVL100_Interface {
 	BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin, byte setButtonCoolPin);
 	
 	// Interface control
-	void begin();					// Initializes the stream output to Serial by default
-        bool loop();                                    // Returns true if valid data is available
-        void stop();                                    // Disables the clock hardware interrupt 
-        void resetStatus();                             // Resets the state of all status components as changed for sketches to get the current status	
-	void updateTemperature(float Temperature);	// Function to set the water temperature 	
+    void begin();                                // Initializes the stream output to Serial by default
+    bool loop();                                 // Returns true if valid data is available
+    void stop();                                 // Disables the clock hardware interrupt 
+    void resetStatus();                          // Resets the state of all status components as changed for sketches to get the current status	
+    void updateTemperature(float Temperature);   // Function to set the water temperature 	
 
 	// Status tracking
 	float waterTemperature;                		// Water temperatur 
