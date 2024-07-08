@@ -15,7 +15,7 @@ class BalboaVL100_Interface {
 
   public:
 	
-	BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin. byte setButtonCoolPin);
+	BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin, byte setButtonCoolPin);
 	
 	// Interface control
 	void begin();						           	// Initializes the stream output to Serial by default
@@ -30,8 +30,8 @@ class BalboaVL100_Interface {
 	String LCD_display;								// The text shown on display 
 	bool displayButtonWarm;        					// Temp up button pressed
 	bool displayButtonCool;        					// Temp down button pressed
-	// bool displayHeater;        						// Heater running or not
-	bool displayPump;        						// Pump 1 running or not 
+	bool displayHeater;        						// Heater running or not
+	bool displayJets;        						// Pump 1 running or not 
 	bool displayLight;        						// Hot tube lights activated or not
 	static bool displayDataBufferOverflow;
 	
@@ -41,7 +41,7 @@ class BalboaVL100_Interface {
 	static bool writeTempUp;
 	static bool writeTempDown;
 	static bool writeLight;
-	static bool writePump;	
+	static bool writeJets;	
 
   private:
 	

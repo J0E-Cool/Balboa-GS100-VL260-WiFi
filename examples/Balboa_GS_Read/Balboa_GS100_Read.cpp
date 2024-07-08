@@ -21,28 +21,33 @@ unsigned long printPrevMillis = 0;                  // Store previous millis
 #define setLightButtonPin D6
 #define setJetsButtonPin D7
 #define setCoolButtonPin D8
+#define LED_BUILTIN 2
 
 // Initialize components
-BalboaInterface Balboa(setClockPin, setReadPin, setWritePin);
+BalboaVL100_Interface Balboa(setClockPin, setReadPin, setWarmButtonPin, setLightButtonPin, setJetsButtonPin, setCoolButtonPin);
 
 
 void setup() {
   
   Serial.begin(115200);
   Balboa.begin();
+  pinMode(LED_BUILTIN, OUTPUT);
 
 }
 
 void loop() {
-	
-	Balboa.loop();
+    // turn the LED on (HIGH is the voltage level)
+    digitalWrite(LED_BUILTIN, HIGH);
+    Serial.println("Hello Markus");
+
+    Balboa.loop();
 
     if (Serial.available() > 0 ) {
-          // read the incoming message fron serial monitor:
+          // read the incoming message from serial monitor:
           serialMonitorInput = Serial.read();
 
-         float temp_up = 38.5;
-         float temp_down = 33.5;
+         float temp_up = 38;  //38.5;
+         float temp_down = 33;  //33.5;
     
               switch (serialMonitorInput) {
                   case '1':
@@ -94,6 +99,15 @@ void loop() {
                   default:
                       break;
            }
+     }
+     else {
+            // turn the LED on (HIGH is the voltage level)
+            digitalWrite(LED_BUILTIN, HIGH);
+            // wait for a second
+            delay(500);
+            //Serial.println("On Markus");
+            // turn the LED off by making the voltage LOW
+            digitalWrite(LED_BUILTIN, LOW);
      }
 
  
