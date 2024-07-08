@@ -3,12 +3,12 @@
 
 #include <Arduino.h>
 
-const byte displayDataBufferSize       		= 26;		// Size of display data buffer
+const byte displayDataBufferSize       		= 26;	    // Size of display data buffer
 const byte displayDataBits             		= 24;       // 0-24 bits length of display data within a cycle
 const byte buttonDataBits              		= 2;        // 0-2 bits length of button data within a cycle
 const byte totalDataBits               		= 24;       // 0- total number of pulses within a cycle
-const unsigned int durationNewCycle    		= 5000;		// How many microsecounds to detect new cycle if no interrupt occurs 
-const unsigned long buttonPressTimerMillis  = 500;  	// Timer in milliseconds between update temperature button presses 
+const unsigned int durationNewCycle    		= 5000;	    // How many microsecounds to detect new cycle if no interrupt occurs 
+const unsigned long buttonPressTimerMillis      = 500;      // Timer in milliseconds between update temperature button presses 
 
 
 class BalboaVL100_Interface {
@@ -18,25 +18,25 @@ class BalboaVL100_Interface {
 	BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin, byte setButtonCoolPin);
 	
 	// Interface control
-	void begin();						           	// Initializes the stream output to Serial by default
-    bool loop();                                    // Returns true if valid data is available
-    void stop();                                    // Disables the clock hardware interrupt 
-    void resetStatus();                             // Resets the state of all status components as changed for sketches to get the current status	
-	void updateTemperature(float Temperature);		// Function to set the water temperature 	
+	void begin();					// Initializes the stream output to Serial by default
+        bool loop();                                    // Returns true if valid data is available
+        void stop();                                    // Disables the clock hardware interrupt 
+        void resetStatus();                             // Resets the state of all status components as changed for sketches to get the current status	
+	void updateTemperature(float Temperature);	// Function to set the water temperature 	
 
 	// Status tracking
-	float waterTemperature;                			// Water temperatur 
-	float setTemperature;                			// The wanted set temperature   
-	String LCD_display;								// The text shown on display 
-	bool displayButtonWarm;        					// Temp up button pressed
-	bool displayButtonCool;        					// Temp down button pressed
-	bool displayHeater;        						// Heater running or not
-	bool displayJets;        						// Pump 1 running or not 
-	bool displayLight;        						// Hot tube lights activated or not
+	float waterTemperature;                		// Water temperatur 
+	float setTemperature;                		// The wanted set temperature   
+	String LCD_display;				// The text shown on display 
+	bool displayButtonWarm;        			// Temp up button pressed
+	bool displayButtonCool;        			// Temp down button pressed
+	bool displayHeater;        			// Heater running or not
+	bool displayJets;        			// Pump running or not 
+	bool displayLight;        			// Hot tube lights activated or not
 	static bool displayDataBufferOverflow;
 	
 	// Write button data to control unit  
-	static bool writeDisplayData;            		// If something should be written to button data line  
+	static bool writeDisplayData;            	// If something should be written to button data line  
 	//static bool writeMode;
 	static bool writeTempUp;
 	static bool writeTempDown;
@@ -56,15 +56,15 @@ class BalboaVL100_Interface {
 	String LCD_display_3;
 	static byte displayDataBuffer[displayDataBufferSize]; 	// Array of display data measurements 
 	static unsigned long clockInterruptTime;
-	static int clockBitCounter;               		 		// Counter of pulses within a cycle
+	static int clockBitCounter;               		// Counter of pulses within a cycle
 	static byte dataIndex; 									
-	static bool displayDataBufferReady;            			// Is buffer available to be decoded
+	static bool displayDataBufferReady;            		// Is buffer available to be decoded
 	static byte clockPin;
-    static byte displayPin;
-    static byte buttonWarmPin;
-    static byte buttonCoolPin;
+        static byte displayPin;
+        static byte buttonWarmPin;
+        static byte buttonCoolPin;
 	static byte buttonJetsPin;
-    static byte buttonLightPin;	
+        static byte buttonLightPin;	
 	
 	int updateTempDirection;
 	int updateTempButtonPresses;
