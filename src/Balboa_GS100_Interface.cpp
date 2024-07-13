@@ -2,16 +2,17 @@
 
 byte BalboaVL100_Interface::clockPin;
 byte BalboaVL100_Interface::displayPin;
+byte BalboaVL100_Interface::buttonWarmPin;
+byte BalboaVL100_Interface::buttonCoolPin;
+byte BalboaVL100_Interface::buttonJetsPin;
+byte BalboaVL100_Interface::buttonLightPin;	
 // byte BalboaVL100_Interface::buttonPin;
 bool BalboaVL100_Interface::displayDataBufferOverflow;
 bool BalboaVL100_Interface::writeDisplayData;
-// bool BalboaVL100_Interface::writeMode;
 bool BalboaVL100_Interface::writeTempUp;
 bool BalboaVL100_Interface::writeTempDown;
 bool BalboaVL100_Interface::writeLight;
 bool BalboaVL100_Interface::writeJets;
-// bool BalboaVL100_Interface::writePump2;
-// bool BalboaVL100_Interface::writePump3;
 unsigned long BalboaVL100_Interface::clockInterruptTime;
 int BalboaVL100_Interface::clockBitCounter;
 byte BalboaVL100_Interface::displayDataBuffer[displayDataBufferSize];
@@ -113,6 +114,7 @@ void BalboaVL100_Interface::updateTemperature(float Temperature)
 
       updateTempButtonPresses = 1 + (abs(updateTempDifference) * 2); // calculate how many times the "button" should be pressed
                                                                      // every button press = 0.5 and the first is to enter the menu
+                                                                     //has to be adopted to 1.0 degree step!!!
 }
 
 void BalboaVL100_Interface::decodeDisplayData()
@@ -246,7 +248,7 @@ ICACHE_RAM_ATTR void BalboaVL100_Interface::clockPinInterrupt()
 
                   if (writeDisplayData == true && clockBitCounter >= 39 && clockBitCounter <= totalDataBits)
                   {
-
+/*
                         if (clockBitCounter == 39)
                         {
 
@@ -354,6 +356,7 @@ ICACHE_RAM_ATTR void BalboaVL100_Interface::clockPinInterrupt()
                               writePump3 = false;
                         }
                   }
+                  */
 
                   // Read display data
 

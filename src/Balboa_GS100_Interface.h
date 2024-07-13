@@ -41,7 +41,7 @@ class BalboaVL100_Interface {
 	static bool writeTempUp;
 	static bool writeTempDown;
 	static bool writeLight;
-	static bool writeJets;	
+	static bool writeJets;
 
   private:
 	
@@ -59,16 +59,16 @@ class BalboaVL100_Interface {
 	static int clockBitCounter;               		// Counter of pulses within a cycle
 	static byte dataIndex; 									
 	static bool displayDataBufferReady;            		// Is buffer available to be decoded
-	static byte clockPin;
-        static byte displayPin;
-        static byte buttonWarmPin;
-        static byte buttonCoolPin;
-	static byte buttonJetsPin;
-        static byte buttonLightPin;	
+    static byte clockPin;
+    static byte displayPin;
+    static byte buttonWarmPin;
+    static byte buttonCoolPin;
+    static byte buttonJetsPin;
+    static byte buttonLightPin;	
 	
-	int updateTempDirection;
-	int updateTempButtonPresses;
-	unsigned long buttonPressTimerPrevMillis; 
+    int updateTempDirection;
+    int updateTempButtonPresses;
+    unsigned long buttonPressTimerPrevMillis; 
 };
 
   

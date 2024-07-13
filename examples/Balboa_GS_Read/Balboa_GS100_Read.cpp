@@ -44,7 +44,7 @@ void loop() {
 
     if (Serial.available() > 0 ) {
           // read the incoming message from serial monitor:
-          serialMonitorInput = Serial.read();
+         serialMonitorInput = Serial.read();
 
          float temp_up = 38;  //38.5;
          float temp_down = 33;  //33.5;
@@ -62,35 +62,20 @@ void loop() {
                         break; 
                   case '3':
                         Balboa.writeDisplayData = true;
-                        Balboa.writeMode        = true; 
-                        Serial.println("Write - Mode");
-                        break;
-                  case '4':
-                        Balboa.writeDisplayData = true;
                         Balboa.writeLight       = true; 
                         Serial.println("Write - Light");
                         break;
-                  case '5':
+                  case '4':
                         Balboa.writeDisplayData =  true;
-                        Balboa.writePump1       = true; 
+                        Balboa.writeJets       = true; 
                         Serial.println("Write - Pump 1");
                         break;
-                  case '6':
-                        Balboa.writeDisplayData = true;
-                        Balboa.writePump2       = true; 
-                        Serial.println("Write - Pump 2");
-                        break;
-                  case '7':
-                        Balboa.writeDisplayData = true;
-                        Balboa.writePump3       = true; 
-                        Serial.println("Write - Pump 3");
-                        break;  
-                   case '8':
+                  case '5':
                         Balboa.updateTemperature(temp_up);
                         Serial.print("update temp: ");
                         Serial.println(temp_up);
                         break;
-                  case '9':
+                  case '6':
                         Balboa.updateTemperature(temp_down);
                         Serial.print("update temp: ");
                         Serial.println(temp_down);
