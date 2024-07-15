@@ -85,15 +85,15 @@ void loop() {
                       break;
            }
      }
-     else {
+ //    else {
             // turn the LED on (HIGH is the voltage level)
-            digitalWrite(LED_BUILTIN, HIGH);
+          //  digitalWrite(LED_BUILTIN, HIGH);
             // wait for a second
-            delay(500);
+          //  delay(500);
             //Serial.println("On Markus");
             // turn the LED off by making the voltage LOW
-            digitalWrite(LED_BUILTIN, LOW);
-     }
+          //  digitalWrite(LED_BUILTIN, LOW);
+   //  }
 
  
     if(millis() - printPrevMillis  > printMillis) {

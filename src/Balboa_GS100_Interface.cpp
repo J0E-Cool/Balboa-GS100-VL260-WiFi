@@ -6,13 +6,12 @@ byte BalboaVL100_Interface::buttonWarmPin;
 byte BalboaVL100_Interface::buttonCoolPin;
 byte BalboaVL100_Interface::buttonJetsPin;
 byte BalboaVL100_Interface::buttonLightPin;	
-// byte BalboaVL100_Interface::buttonPin;
 bool BalboaVL100_Interface::displayDataBufferOverflow;
-bool BalboaVL100_Interface::writeDisplayData;
 bool BalboaVL100_Interface::writeTempUp;
 bool BalboaVL100_Interface::writeTempDown;
 bool BalboaVL100_Interface::writeLight;
 bool BalboaVL100_Interface::writeJets;
+bool BalboaVL100_Interface::inChangeMode;
 unsigned long BalboaVL100_Interface::clockInterruptTime;
 int BalboaVL100_Interface::clockBitCounter;
 byte BalboaVL100_Interface::displayDataBuffer[displayDataBufferSize];
@@ -41,7 +40,9 @@ void BalboaVL100_Interface::begin()
       digitalWrite(buttonJetsPin, LOW);
       pinMode(buttonCoolPin, OUTPUT);
       digitalWrite(buttonCoolPin, LOW);
+
       attachInterrupt(clockPin, clockPinInterrupt, CHANGE);
+      inChangeMode = false;
 }
 
 void BalboaVL100_Interface::stop()
@@ -55,14 +56,12 @@ bool BalboaVL100_Interface::loop()
 
       if (displayDataBufferReady)
       {
-
             // Decode data onces available
             decodeDisplayData();
 
             // Get setTemperature if not known
-            if (setTemperature == 0)
+            if (targetTemperature == 0)
             {
-                  writeDisplayData = true;
                   writeTempUp = true;
             }
 
@@ -77,12 +76,10 @@ bool BalboaVL100_Interface::loop()
 
                         if (updateTempDirection == 1)
                         {
-                              writeDisplayData = true;
                               writeTempDown = true;
                         }
                         else if (updateTempDirection == 2)
                         {
-                              writeDisplayData = true;
                               writeTempUp = true;
                         }
 
@@ -94,10 +91,18 @@ bool BalboaVL100_Interface::loop()
       return true;
 }
 
-void BalboaVL100_Interface::updateTemperature(float Temperature)
+float BalboaVL100_Interface::getTargetTemperature()
 {
+    writeTempUp = true;
+    updateTempButtonPresses = 1;
+    attachInterrupt(clockPin, clockPinInterrupt, CHANGE);
+    return targetTemperature;
+}
 
-      float updateTempDifference = Temperature - setTemperature;
+void BalboaVL100_Interface::setTargetTemperature(float Temperature)
+{
+      float newTargetTemperature = Temperature;
+      float updateTempDifference = newTargetTemperature - targetTemperature;
 
       if (updateTempDifference < 0)
       {
@@ -112,7 +117,7 @@ void BalboaVL100_Interface::updateTemperature(float Temperature)
             updateTempDirection = 0;
       } // no change
 
-      updateTempButtonPresses = 1 + (abs(updateTempDifference) * 2); // calculate how many times the "button" should be pressed
+      updateTempButtonPresses = 1 + (abs(updateTempDifference)); // calculate how many times the "button" should be pressed
                                                                      // every button press = 0.5 and the first is to enter the menu
                                                                      //has to be adopted to 1.0 degree step!!!
 }
@@ -194,16 +199,18 @@ void BalboaVL100_Interface::decodeDisplayData()
 
       // check if temperature or something else is shown on LCD display
 
-      // No temperature is shown
+      // Number is shown
       if (LCD_segment_1 == 0)
       {
-            LCD_display = LCD_display_1 + LCD_display_2 + LCD_display_3;
+            float Temperature = (10 * LCD_display_2.toInt() + LCD_display_3.toInt() );
+            // LCD_display = LCD_display_1 + LCD_display_2 + LCD_display_3;
       }
 
-      // Temperature is shown
+      // Text is shown
       else
       {
-            float Temperature = (10 * LCD_display_2.toInt() + LCD_display_3.toInt() );
+            LCD_display = LCD_display_1 + LCD_display_2 + LCD_display_3;
+            // float Temperature = (10 * LCD_display_2.toInt() + LCD_display_3.toInt() );
 
             if (displayButton)
             {
@@ -223,10 +230,10 @@ void BalboaVL100_Interface::decodeDisplayData()
 
 ICACHE_RAM_ATTR void BalboaVL100_Interface::clockPinInterrupt()
 {
-
+      //hier wird alles gelesen und/oder geschrieben
       if (!displayDataBufferReady)
       {
-
+            // Display Buffer ist nicht gefüllt
             if ((micros() - clockInterruptTime) >= durationNewCycle)
             { // New cycle detected
                   dataIndex = 0;
@@ -238,17 +245,19 @@ ICACHE_RAM_ATTR void BalboaVL100_Interface::clockPinInterrupt()
 
             if (digitalRead(clockPin) == LOW)
             {
-                  digitalWrite(buttonPin, LOW);
+                 // hier muss evtl alle output pins auf LOW gesetzt werden? anschauen!
+                 // digitalWrite(buttonPin, LOW);
             }
 
             if (digitalRead(clockPin) == HIGH)
             {
 
                   // Write button data if requested
+                  // hier muss die komplette Logik für den GS100 rein
 
                   if (writeDisplayData == true && clockBitCounter >= 39 && clockBitCounter <= totalDataBits)
                   {
-/*
+                        /*
                         if (clockBitCounter == 39)
                         {
 
@@ -395,33 +404,33 @@ String BalboaVL100_Interface::lockup_LCD_character(int LCD_character)
           case B1011111: return "6";  break;
           case B1110000: return "7";  break;
           case B1111111: return "8";  break;
-	    case B1110011: return "9";  break;    
+          case B1110011: return "9";  break;
           case B1110111: return "A";  break;
        // case B0011111: return "B";  break;
           case B1001110: return "C";  break;
        // case B0111101: return "D";  break;
           case B1001111: return "E";  break;
-       // case B1000111: return "F";  break;  
-          case B1011110: return "G";  break; 
+          case B1000111: return "F";  break;
+          case B1011110: return "G";  break;
           case B0110111: return "H";  break;
-       // case B0000110: return "I";  break;
+          case B0000110: return "I";  break;
           case B0111100: return "J";  break;
        // case B1010111: return "K";  break;
           case B0001110: return "L";  break;
           case B1010100: return "M";  break;
           case B1110110: return "N";  break;
-       // case B1111110: return "O";  break;
+          case B1111110: return "O";  break;
           case B1100111: return "P";  break;
           case B1101011: return "Q";  break;
           case B1100110: return "R";  break;
-       // case B1011011: return "S";  break;
+          case B1011011: return "S";  break;
        // case B0001111: return "T";  break;
           case B0111110: return "U";  break;
        // case B0111110: return "V";  break;
           case B0101010: return "W";  break;
        // case B0110111: return "X";  break;
        // case B0111011: return "Y";  break;
-       // case B1101101: return "Z";  break;      
+       // case B1101101: return "Z";  break;
           case B1111101: return "a";  break;
           case B0011111: return "b";  break;
           case B0001101: return "c";  break; 
