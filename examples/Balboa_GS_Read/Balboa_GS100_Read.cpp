@@ -41,7 +41,7 @@ void loop() {
     Serial.println("Hello Markus");
 
     Balboa.loop();
-
+/*
     if (Serial.available() > 0 ) {
           // read the incoming message from serial monitor:
          serialMonitorInput = Serial.read();
@@ -84,7 +84,7 @@ void loop() {
                   default:
                       break;
            }
-     }
+     }*/
  //    else {
             // turn the LED on (HIGH is the voltage level)
           //  digitalWrite(LED_BUILTIN, HIGH);
@@ -103,20 +103,20 @@ void loop() {
           Serial.println("");
           Serial.print("Water temperature): ");
           Serial.println(Balboa.waterTemperature); 
-          Serial.print("Set temperature: ");
-          Serial.println(Balboa.setTemperature); 
+          //Serial.print("Set temperature: ");
+          //Serial.println(Balboa.setTemperature); 
           Serial.print("LCD Display: ");
           Serial.println(Balboa.LCD_display);
-          Serial.print("Display button: ");
-          Serial.println(Balboa.displayButton);
-          Serial.print("Standard mode: ");
-          Serial.println(Balboa.displayStandardMode);
+          //Serial.print("Display button: ");
+          //Serial.println(Balboa.displayButton);
+          //Serial.print("Standard mode: ");
+          //Serial.println(Balboa.displayStandardMode);
           Serial.print("Heater: ");
           Serial.println(Balboa.displayHeater);
-          Serial.print("Pump 1: ");
-          Serial.println(Balboa.displayPump1);
-          Serial.print("Pump 2: ");
-          Serial.println(Balboa.displayPump2);
+          //Serial.print("Pump 1: ");
+          //Serial.println(Balboa.displayPump1);
+          //Serial.print("Pump 2: ");
+          //Serial.println(Balboa.displayPump2);
           Serial.print("Light: ");
           Serial.println(Balboa.displayLight);
           Serial.println("");
