@@ -16,7 +16,7 @@ class BalboaVL100_Interface {
 
   public:
     
-    BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin, byte setButtonCoolPin);
+    BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin, byte setButtonCoolPin, bool setDebug);
     
     // Interface control
     void begin();                                 // Initializes the stream output to Serial by default
@@ -31,6 +31,10 @@ class BalboaVL100_Interface {
     void switchLight();
     void switchJets();
     void changeMode();
+    String getStateOfClockPin();
+    String getStateOfDisplayPin();
+    String getStateOfWarmButtonPin();
+   // byte getDisplayDataBuffer();
 
     // Status tracking
     static float waterTemperature;                 // current Water temperature
@@ -78,6 +82,7 @@ class BalboaVL100_Interface {
     static byte buttonPinCool;
     static byte buttonPinJets;
     static byte buttonPinLight;
+    static bool debug;
     
     int updateTempDirection;
     int updateTempButtonPresses;

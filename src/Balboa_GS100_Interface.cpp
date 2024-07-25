@@ -21,7 +21,21 @@ byte BalboaVL100_Interface::displayDataBuffer[displayDataBits];
 byte BalboaVL100_Interface::dataIndex;
 bool BalboaVL100_Interface::displayDataBufferReady;
 
-BalboaVL100_Interface::BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin, byte setButtonCoolPin)
+//Globals 
+bool BalboaVL100_Interface::debug;    // If true activate debug values to write to serial port
+
+// BalboaVL100_Interface::BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin, byte setButtonCoolPin)
+// {
+//       clockPin = setClockPin;
+//       displayPin = setReadPin;
+//       buttonPinWarm = setButtonWarmPin;
+//       buttonPinLight = setButtonLightPin;
+//       buttonPinJets = setButtonJetsPin;
+//       buttonPinCool = setButtonCoolPin;
+//       debug = false;
+// }
+
+BalboaVL100_Interface::BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin, byte setButtonCoolPin, bool setDebug)
 {
       clockPin = setClockPin;
       displayPin = setReadPin;
@@ -29,6 +43,7 @@ BalboaVL100_Interface::BalboaVL100_Interface(byte setClockPin, byte setReadPin, 
       buttonPinLight = setButtonLightPin;
       buttonPinJets = setButtonJetsPin;
       buttonPinCool = setButtonCoolPin;
+      debug = setDebug;
 }
 
 void BalboaVL100_Interface::begin()
@@ -57,7 +72,9 @@ void BalboaVL100_Interface::stop()
 
 bool BalboaVL100_Interface::loop()
 {
-
+      // if (debug) {
+      //    Serial.print(".");
+      // }
       if (displayDataBufferReady)
       {
             // Decode data onces available
@@ -91,7 +108,9 @@ bool BalboaVL100_Interface::loop()
                   }
             }
       }
-
+      // if (debug) {
+      //    Serial.println("Left Balboa loop!");
+      // }
       return true;
 }
 
@@ -106,7 +125,13 @@ float BalboaVL100_Interface::getTargetTemperature()
 float BalboaVL100_Interface::getTemperature()
 {
     return waterTemperature;
+    //return 38.0;
 };
+
+// byte BalboaVL100_Interface::getDisplayDataBuffer()
+// {
+//     return displayDataBuffer;
+// };
 
 void BalboaVL100_Interface::setTemperature(float Temperature)
 {
@@ -151,6 +176,18 @@ void BalboaVL100_Interface::readData()
       ;
 };
 
+String BalboaVL100_Interface::getStateOfClockPin(){
+      return String(digitalRead(clockPin));
+}
+
+String BalboaVL100_Interface::getStateOfDisplayPin(){
+      return String(digitalRead(displayPin));
+}
+
+String BalboaVL100_Interface::getStateOfWarmButtonPin(){
+      return String(digitalRead(buttonPinWarm));
+}
+
 void BalboaVL100_Interface::decodeDisplayData()
 {
 
@@ -159,7 +196,9 @@ void BalboaVL100_Interface::decodeDisplayData()
       LCD_segment_3 = 0;
 
       LCD_display = "";
-
+      if (debug) {
+         Serial.println("Entered decodeDisplayData(), LCD_display: empty");
+      }
       for (int x = 0; x <= displayDataBits; x++)
       {
 
@@ -225,7 +264,11 @@ void BalboaVL100_Interface::decodeDisplayData()
       LCD_display_1 = lockup_LCD_character(LCD_segment_1);
       LCD_display_2 = lockup_LCD_character(LCD_segment_2);
       LCD_display_3 = lockup_LCD_character(LCD_segment_3);
-
+      if (debug) {
+         Serial.println("LCD_display_1: " + String(LCD_display_1));
+         Serial.println("LCD_display_2: " + String(LCD_display_2));
+         Serial.println("LCD_display_3: " + String(LCD_display_3));
+      }
       // check if temperature or something else is shown on LCD display
 
       // Number is shown
@@ -253,7 +296,10 @@ void BalboaVL100_Interface::decodeDisplayData()
 
             LCD_display = LCD_display_2 + LCD_display_3;
       }
-
+      if (debug) {
+         Serial.println("LCD_display: " + String(LCD_display));
+         Serial.println("Leave decodeDisplayData()");
+      }
       displayDataBufferReady = false;
       attachInterrupt(clockPin, clockPinInterrupt, CHANGE);
 }
@@ -263,6 +309,9 @@ ICACHE_RAM_ATTR void BalboaVL100_Interface::clockPinInterrupt()
 {
       // The clock signal changed LOW->HIGH or HIGH->LOW
       //hier wird alles gelesen und/oder geschrieben
+      if (debug) {
+         Serial.print("*");
+      }
       if (!displayDataBufferReady)  // check if display data is already read into the buffer
       {
             // Display Buffer is not complete filled
