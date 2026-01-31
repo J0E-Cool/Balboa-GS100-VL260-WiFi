@@ -163,6 +163,8 @@ void BalboaVL260_Interface::decodeFrame() {
 
 char BalboaVL260_Interface::decode7Seg(uint8_t b) {
     switch (b) {
+        // Numbers
+        case 0b0000000: return ' ';
         case 0b1111110: return '0';
         case 0b0110000: return '1';
         case 0b1101101: return '2';
@@ -174,16 +176,42 @@ char BalboaVL260_Interface::decode7Seg(uint8_t b) {
         case 0b1111111: return '8';
         case 0b1110011: return '9';
 
+        // Uppercase letters
+        case 0b1110111: return 'A';
         case 0b1001110: return 'C';
         case 0b1001111: return 'E';
-        case 0b0001110: return 'L';
+        case 0b1011110: return 'G';
+        case 0b0110111: return 'H';
+        case 0b0111100: return 'J';
+        case 0b1010100: return 'M';
+        case 0b1110110: return 'N';
+        case 0b1100111: return 'P';
+        case 0b1101011: return 'Q';
         case 0b1100110: return 'R';
+        case 0b0111110: return 'U';
+        case 0b0101010: return 'W';
+        case 0b0001110: return 'L';
+
+        // Lowercase letters
+        case 0b1111101: return 'a';
+        case 0b0011111: return 'b';
+        case 0b0001101: return 'c';
+        case 0b0111101: return 'd';
+        case 0b1101111: return 'e';
+        case 0b1000111: return 'f';
+        case 0b0010111: return 'h';
+        case 0b0000100: return 'i';
+        case 0b0000001: return 'j';
+        case 0b1010111: return 'k';
+        case 0b0000110: return 'l';
+        case 0b0010100: return 'm';
+        case 0b0010101: return 'n';
         case 0b0011101: return 'o';
         case 0b0000101: return 'r';
+        case 0b0001111: return 't';
+        case 0b0011100: return 'u';
         case 0b0111011: return 'y';
-        case 0b0111100: return 'J';
 
-        case 0b0000000: return ' ';
         default: return '?';
     }
 }
