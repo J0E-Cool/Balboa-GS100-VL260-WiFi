@@ -36,7 +36,7 @@ BalboaVL260_Interface::BalboaVL260_Interface(
     state.light = false;
     state.heater = false;
     state.spaMode = MODE_UNKNOWN;
-    state.inEditMode = false;
+    state.inSetMode = false;
     state.frameValid = false;
     state.frameStability = 0;
 
@@ -109,6 +109,28 @@ void BalboaVL260_Interface::decodeFrame() {
     for (int i = 0; i < 7; i++) s1 = (s1 << 1) | buffer[i];
     for (int i = 7; i < 14; i++) s2 = (s2 << 1) | buffer[i];
     for (int i = 14; i < 21; i++) s3 = (s3 << 1) | buffer[i];
+
+    // Check for 0x00 in both s2 and s3 - indicates set/edit mode
+    // This is when the spa is showing set point or mode (0x00 blank display)
+    bool isZeroDisplay = (s2 == 0x00 && s3 == 0x00);
+    if (isZeroDisplay) {
+        lastZeroSeenTime = millis();
+        inSetModeDetected = true;
+        state.inSetMode = true;
+        if (debugEnabled) {
+            Serial.println("[SetMode] Zero display detected (0x00 in p2/p3) - entering set mode");
+        }
+    }
+    
+    // Check if we should exit set mode (no zeros for 2 seconds)
+    if (inSetModeDetected && (millis() - lastZeroSeenTime >= SET_MODE_TIMEOUT_MS)) {
+        inSetModeDetected = false;
+        state.inSetMode = false;
+        setTempCandidate = -1;
+        if (debugEnabled) {
+            Serial.println("[SetMode] Timeout - exited set mode (no zero display for 2s)");
+        }
+    }
 
     // Priority 3: Heater Hysteresis - update before using
     bool heaterBit = (s1 >> 2) & 0x1;
@@ -224,33 +246,18 @@ char BalboaVL260_Interface::decode7Seg(uint8_t b) {
 /* ============ Modus-Erkennung ============ */
 
 void BalboaVL260_Interface::detectSpaMode(const String& t) {
-    // Check if we're seeing a mode display (2 characters)
-    bool isMode = false;
-    SpaMode newMode = MODE_UNKNOWN;
-    
+    // Detect mode display patterns (2-character codes)
     if (t == "Ec") {
-        newMode = MODE_ECO;
-        isMode = true;
+        state.spaMode = MODE_ECO;
+        if (debugEnabled) Serial.println("[Mode] Detected: Eco");
     }
     else if (t == "St") {
-        newMode = MODE_STANDARD;
-        isMode = true;
+        state.spaMode = MODE_STANDARD;
+        if (debugEnabled) Serial.println("[Mode] Detected: Standard");
     }
     else if (t == "Sl") {
-        newMode = MODE_SLEEP;
-        isMode = true;
-    }
-    
-    // If we detect a mode, we're in edit mode
-    if (isMode) {
-        state.spaMode = newMode;
-        state.inEditMode = true;
-        if (debugEnabled) {
-            Serial.println("[Mode] Detected: " + t + " (in edit mode)");
-        }
-    } else {
-        // Not a mode display - exit edit mode
-        state.inEditMode = false;
+        state.spaMode = MODE_SLEEP;
+        if (debugEnabled) Serial.println("[Mode] Detected: Sleep");
     }
 }
 
@@ -535,7 +542,9 @@ SpaMode BalboaVL260_Interface::getSpaMode() const {
     return state.spaMode;
 }
 
-bool BalboaVL260_Interface::isInEditMode() const {
-    return state.inEditMode;
-}
+bool BalboaVL260_Interface::isInSetMode() const {
+    return state.inSetMode;}
 
+bool BalboaVL260_Interface::jetsOn() const { return state.jets; }
+bool BalboaVL260_Interface::lightOn() const { return state.light; }
+bool BalboaVL260_Interface::heaterOn() const { return state.heater; }
