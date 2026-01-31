@@ -28,6 +28,8 @@ struct VL260_DisplayState {
     bool temperatureValid;
 
     String displayText;
+    String statusMessage;      // Decoded status message (e.g., "HH", "OH", "SA", etc.)
+    String statusMeaning;      // Human-readable status meaning
 
     bool jets;
     bool light;
@@ -60,6 +62,8 @@ public:
     /* --- Status --- */
     float getTemperature() const;
     String getDisplayText() const;
+    String getStatusMessage() const;
+    String getStatusMeaning() const;
     SpaMode getSpaMode() const;
 
     bool jetsOn() const;
@@ -104,6 +108,7 @@ private:
 
     char decode7Seg(uint8_t bits);
     void detectSpaMode(const String& txt);
+    void detectStatusMessage(const String& txt);
     
     // New: Priority 1 improvements
     bool validateFrame(uint32_t frameData);

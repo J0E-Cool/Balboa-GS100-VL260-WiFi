@@ -143,6 +143,7 @@ void BalboaVL260_Interface::decodeFrame() {
     }
 
     detectSpaMode(txt);
+    detectStatusMessage(txt);
 
     if (debugEnabled) {
         Serial.printf(
@@ -222,6 +223,74 @@ void BalboaVL260_Interface::detectSpaMode(const String& t) {
     if (t == "Ec") state.spaMode = MODE_ECO;
     else if (t == "St") state.spaMode = MODE_STANDARD;
     else if (t == "Sl") state.spaMode = MODE_SLEEP;
+}
+
+/* ============ Status Message Detection ============ */
+/* Decodes 2-3 character display messages to human-readable meanings */
+
+void BalboaVL260_Interface::detectStatusMessage(const String& txt) {
+    // Clear previous status if any
+    state.statusMessage = "";
+    state.statusMeaning = "";
+
+    // Filter out temperature displays (digits only)
+    if (txt.length() >= 2 && isdigit(txt[1]) && isdigit(txt[2])) {
+        return;  // Not a status message, it's a temperature
+    }
+
+    // Two-character status messages (most common)
+    if (txt.length() >= 2) {
+        String code = txt.substring(0, 2);
+
+        if (code == "--") {
+            state.statusMessage = "--";
+            state.statusMeaning = "Temperature unknown. After the pump has been running for 1 minute, the current water temperature will be displayed.";
+        }
+        else if (code == "HH") {
+            state.statusMessage = "HH";
+            state.statusMeaning = "Overheat - Heater. Sensor detected 118°F / 47.8°C. DO NOT ENTER WATER. Remove cover and allow cooling.";
+        }
+        else if (code == "OH") {
+            state.statusMessage = "OH";
+            state.statusMeaning = "Overheat - Water. Water temperature is 110°F / 43.5°C. DO NOT ENTER WATER. Should reset at 107°F / 41.7°C.";
+        }
+        else if (code == "SA") {
+            state.statusMessage = "SA";
+            state.statusMeaning = "Sensor A error. Spa is shut down. If persists, contact dealer.";
+        }
+        else if (code == "Sb") {
+            state.statusMessage = "Sb";
+            state.statusMeaning = "Sensor B error. Spa is shut down. If persists, contact dealer.";
+        }
+        else if (code == "Sn") {
+            state.statusMessage = "Sn";
+            state.statusMeaning = "Sensors out of balance. May be temporary. If flashing alone, spa is shut down.";
+        }
+        else if (code == "HL") {
+            state.statusMessage = "HL";
+            state.statusMeaning = "High-Low - Temperature difference between sensors. Possible water flow problem. Ensure pumps are primed.";
+        }
+        else if (code == "LF") {
+            state.statusMessage = "LF";
+            state.statusMeaning = "Low Flow - Persistent problem. Heater shut down. Press button to reset. Check water level and pump priming.";
+        }
+        else if (code == "dr") {
+            state.statusMessage = "dr";
+            state.statusMeaning = "Dry - Inadequate water, poor flow, or air bubbles in heater. Spa shut down for 15 min. Press button to reset.";
+        }
+        else if (code == "dy") {
+            state.statusMessage = "dy";
+            state.statusMeaning = "Dry - Inadequate water (third occurrence). Spa shut down. Press button to reset manually.";
+        }
+        else if (code == "IC") {
+            state.statusMessage = "IC";
+            state.statusMeaning = "Ice - Freeze condition detected. Equipment will auto-run until >45°F / 7.2°C.";
+        }
+
+        if (debugEnabled && !state.statusMessage.isEmpty()) {
+            Serial.println("[Status] Code: " + state.statusMessage + " -> " + state.statusMeaning);
+        }
+    }
 }
 
 /* ============ Button Handling ============ */
@@ -350,6 +419,14 @@ float BalboaVL260_Interface::getTemperature() const {
 
 String BalboaVL260_Interface::getDisplayText() const {
     return state.displayText;
+}
+
+String BalboaVL260_Interface::getStatusMessage() const {
+    return state.statusMessage;
+}
+
+String BalboaVL260_Interface::getStatusMeaning() const {
+    return state.statusMeaning;
 }
 
 SpaMode BalboaVL260_Interface::getSpaMode() const {
