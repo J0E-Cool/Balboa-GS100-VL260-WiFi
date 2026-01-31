@@ -28,7 +28,10 @@ BalboaVL260_Interface::BalboaVL260_Interface(
 {
     state.lastTemperature = 0;
     state.temperatureValid = false;
+    state.targetTemperature = 0;
     state.displayText = "";
+    state.statusMessage = "";
+    state.statusMeaning = "";
     state.jets = false;
     state.light = false;
     state.heater = false;
@@ -415,6 +418,41 @@ void BalboaVL260_Interface::updateHeaterHysteresis(bool heaterBit) {
 
 float BalboaVL260_Interface::getTemperature() const {
     return state.lastTemperature;
+}
+
+float BalboaVL260_Interface::getTargetTemperature() {
+    // If not already reading target temperature, initiate read
+    if (!readingTargetTemp) {
+        readingTargetTemp = true;
+        targetTempReadStartTime = millis();
+        // Press the warm button to enter target temperature read mode
+        pressWarm();
+        if (debugEnabled) {
+            Serial.println("[TempRead] Initiated - pressing warm button");
+        }
+        return state.targetTemperature;
+    }
+    
+    // Wait up to 500ms for display to update with target temperature
+    if (millis() - targetTempReadStartTime < 500) {
+        // Check if display shows a valid temperature (2 digits only)
+        if (state.temperatureValid) {
+            // We got the target temperature (displayed after warm press)
+            state.targetTemperature = state.lastTemperature;
+            readingTargetTemp = false;
+            if (debugEnabled) {
+                Serial.println("[TempRead] Success - got " + String(state.targetTemperature));
+            }
+        }
+        return state.targetTemperature;
+    }
+    
+    // Timeout - reset reading flag
+    readingTargetTemp = false;
+    if (debugEnabled) {
+        Serial.println("[TempRead] Timeout - no valid temperature received");
+    }
+    return state.targetTemperature;
 }
 
 String BalboaVL260_Interface::getDisplayText() const {

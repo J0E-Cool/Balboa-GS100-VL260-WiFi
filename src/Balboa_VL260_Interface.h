@@ -26,6 +26,8 @@ enum SpaMode {
 struct VL260_DisplayState {
     float lastTemperature;
     bool temperatureValid;
+    
+    float targetTemperature;   // Currently set target temperature (updated by getTargetTemperature)
 
     String displayText;
     String statusMessage;      // Decoded status message (e.g., "HH", "OH", "SA", etc.)
@@ -61,6 +63,7 @@ public:
 
     /* --- Status --- */
     float getTemperature() const;
+    float getTargetTemperature();           // Reads target temp by pressing warm button once
     String getDisplayText() const;
     String getStatusMessage() const;
     String getStatusMeaning() const;
@@ -122,6 +125,10 @@ private:
     // Heater hysteresis tracking
     bool heaterLastState = false;
     uint32_t heaterOffStartTime = 0;
+    
+    // Target temperature tracking (for getTargetTemperature)
+    bool readingTargetTemp = false;
+    uint32_t targetTempReadStartTime = 0;
 };
 
 #endif
