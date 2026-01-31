@@ -36,6 +36,7 @@ BalboaVL260_Interface::BalboaVL260_Interface(
     state.light = false;
     state.heater = false;
     state.spaMode = MODE_UNKNOWN;
+    state.inEditMode = false;
     state.frameValid = false;
     state.frameStability = 0;
 
@@ -223,9 +224,34 @@ char BalboaVL260_Interface::decode7Seg(uint8_t b) {
 /* ============ Modus-Erkennung ============ */
 
 void BalboaVL260_Interface::detectSpaMode(const String& t) {
-    if (t == "Ec") state.spaMode = MODE_ECO;
-    else if (t == "St") state.spaMode = MODE_STANDARD;
-    else if (t == "Sl") state.spaMode = MODE_SLEEP;
+    // Check if we're seeing a mode display (2 characters)
+    bool isMode = false;
+    SpaMode newMode = MODE_UNKNOWN;
+    
+    if (t == "Ec") {
+        newMode = MODE_ECO;
+        isMode = true;
+    }
+    else if (t == "St") {
+        newMode = MODE_STANDARD;
+        isMode = true;
+    }
+    else if (t == "Sl") {
+        newMode = MODE_SLEEP;
+        isMode = true;
+    }
+    
+    // If we detect a mode, we're in edit mode
+    if (isMode) {
+        state.spaMode = newMode;
+        state.inEditMode = true;
+        if (debugEnabled) {
+            Serial.println("[Mode] Detected: " + t + " (in edit mode)");
+        }
+    } else {
+        // Not a mode display - exit edit mode
+        state.inEditMode = false;
+    }
 }
 
 /* ============ Status Message Detection ============ */
@@ -312,6 +338,44 @@ void BalboaVL260_Interface::pressWarm()  { pressButton(btnWarmPin); }
 void BalboaVL260_Interface::pressCool()  { pressButton(btnCoolPin); }
 void BalboaVL260_Interface::pressLight() { pressButton(btnLightPin); }
 void BalboaVL260_Interface::pressJets()  { pressButton(btnJetsPin); }
+
+/* ============ Modus-Umschaltung ============ */
+/* Mode change sequence: Press Warm, then Light within 1 second */
+/* Modes cycle: Eco -> Sleep -> Standard -> Eco */
+
+void BalboaVL260_Interface::changeMode() {
+    // Check if warm button was already pressed within timeout window
+    if (modeChangeWarmPressed && (millis() - modeChangeStartTime < 1000)) {
+        // Warm was pressed, now press Light to change mode
+        pressLight();
+        modeChangeWarmPressed = false;
+        
+        if (debugEnabled) {
+            Serial.println("[ModeChange] Warm+Light sequence completed - mode advancing");
+        }
+        return;
+    }
+    
+    // Warm button not yet pressed - initiate sequence
+    if (!modeChangeWarmPressed) {
+        pressWarm();
+        modeChangeWarmPressed = true;
+        modeChangeStartTime = millis();
+        
+        if (debugEnabled) {
+            Serial.println("[ModeChange] Warm button pressed - waiting for Light");
+        }
+        return;
+    }
+    
+    // Timeout reached - reset and start over
+    if (millis() - modeChangeStartTime >= 1000) {
+        modeChangeWarmPressed = false;
+        if (debugEnabled) {
+            Serial.println("[ModeChange] Timeout - sequence reset");
+        }
+    }
+}
 
 /* ============ Modus-Steuerung ============ */
 
@@ -471,6 +535,7 @@ SpaMode BalboaVL260_Interface::getSpaMode() const {
     return state.spaMode;
 }
 
-bool BalboaVL260_Interface::jetsOn() const { return state.jets; }
-bool BalboaVL260_Interface::lightOn() const { return state.light; }
-bool BalboaVL260_Interface::heaterOn() const { return state.heater; }
+bool BalboaVL260_Interface::isInEditMode() const {
+    return state.inEditMode;
+}
+

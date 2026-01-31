@@ -38,6 +38,7 @@ struct VL260_DisplayState {
     bool heater;
 
     SpaMode spaMode;
+    bool inEditMode;           // True if currently in edit/settings mode (not just viewing)
     
     // New: Frame validation and stability
     bool frameValid;
@@ -68,6 +69,7 @@ public:
     String getStatusMessage() const;
     String getStatusMeaning() const;
     SpaMode getSpaMode() const;
+    bool isInEditMode() const;
 
     bool jetsOn() const;
     bool lightOn() const;
@@ -79,6 +81,7 @@ public:
     void pressLight();
     void pressJets();
 
+    void changeMode();         // Change spa mode: Warm then Light button
     void nextSpaMode();
     bool setSpaMode(SpaMode target);
 
@@ -129,6 +132,10 @@ private:
     // Target temperature tracking (for getTargetTemperature)
     bool readingTargetTemp = false;
     uint32_t targetTempReadStartTime = 0;
+    
+    // Mode change tracking (Warm then Light sequence)
+    bool modeChangeWarmPressed = false;
+    uint32_t modeChangeStartTime = 0;
 };
 
 #endif
