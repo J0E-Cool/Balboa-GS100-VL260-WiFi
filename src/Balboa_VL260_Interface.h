@@ -1,0 +1,122 @@
+#ifndef BALBOA_VL260_INTERFACE_H
+#define BALBOA_VL260_INTERFACE_H
+
+#include <Arduino.h>
+
+/* ================= Konfiguration ================= */
+
+#define DISPLAY_BITS 24
+#define FRAME_GAP_US 3000
+
+/* ================= Frame Validation & Stability ================= */
+#define CHECKSUM_MASK 0x4B          // Bits 6,3,1,0 must be LOW
+#define CHECKSUM_VAL 0x00           // Expected checksum value
+#define STABLE_THRESHOLD 3          // Require 3 consecutive identical frames
+#define HEATER_OFF_TIMEOUT_MS 500   // Wait 500ms before reporting heater OFF
+
+/* ================= Typen ================= */
+
+enum SpaMode {
+    MODE_UNKNOWN,
+    MODE_ECO,
+    MODE_STANDARD,
+    MODE_SLEEP
+};
+
+struct VL260_DisplayState {
+    float lastTemperature;
+    bool temperatureValid;
+
+    String displayText;
+
+    bool jets;
+    bool light;
+    bool heater;
+
+    SpaMode spaMode;
+    
+    // New: Frame validation and stability
+    bool frameValid;
+    uint8_t frameStability;
+};
+
+/* ================= Klasse ================= */
+
+class BalboaVL260_Interface {
+public:
+    BalboaVL260_Interface(
+        uint8_t clk,
+        uint8_t data,
+        uint8_t btnWarm,
+        uint8_t btnCool,
+        uint8_t btnLight,
+        uint8_t btnJets,
+        bool debug = false
+    );
+
+    void begin();
+    void loop();
+
+    /* --- Status --- */
+    float getTemperature() const;
+    String getDisplayText() const;
+    SpaMode getSpaMode() const;
+
+    bool jetsOn() const;
+    bool lightOn() const;
+    bool heaterOn() const;
+
+    /* --- Steuerung --- */
+    void pressWarm();
+    void pressCool();
+    void pressLight();
+    void pressJets();
+
+    void nextSpaMode();
+    bool setSpaMode(SpaMode target);
+
+private:
+    /* Pins */
+    uint8_t clkPin;
+    uint8_t dataPin;
+    uint8_t btnWarmPin;
+    uint8_t btnCoolPin;
+    uint8_t btnLightPin;
+    uint8_t btnJetsPin;
+
+    /* ISR / Frame */
+    static void IRAM_ATTR clockISR();
+    static BalboaVL260_Interface* instance;
+
+    volatile bool frameReady;
+    volatile bool inFrame;
+    volatile uint8_t bitCounter;
+    volatile uint32_t lastClockMicros;
+    volatile uint8_t buffer[DISPLAY_BITS];
+
+    /* State */
+    VL260_DisplayState state;
+    bool debugEnabled;
+
+    /* Intern */
+    void decodeFrame();
+    void pressButton(uint8_t pin, uint16_t ms = 120);
+
+    char decode7Seg(uint8_t bits);
+    void detectSpaMode(const String& txt);
+    
+    // New: Priority 1 improvements
+    bool validateFrame(uint32_t frameData);
+    bool updateStability(int16_t candidate, int16_t& lastCandidate, uint8_t& stability);
+    void updateHeaterHysteresis(bool heaterBit);
+    
+    // Stability tracking
+    int16_t lastCandidateTemp = -1;
+    uint8_t tempStability = 0;
+    
+    // Heater hysteresis tracking
+    bool heaterLastState = false;
+    uint32_t heaterOffStartTime = 0;
+};
+
+#endif

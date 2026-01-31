@@ -4,9 +4,9 @@
 #include <Arduino.h>
 
 //const byte displayDataBufferSize           = 26;       // Size of display data buffer
-const byte displayDataBits                 = 24;       // 0-24 bits length of display data within a cycle
+const byte displayDataBits                 = 22;       // 0-24 bits length of display data within a cycle
 //const byte buttonDataBits                  = 2;        // 0-2 bits length of button data within a cycle
-//const byte totalDataBits                   = 24;       // 0- total number of pulses within a cycle
+const byte totalDataBits                   = 24;       // 0- total number of pulses within a cycle
 const unsigned int durationNewCycle        = 5000;     // How many microsecounds to detect new cycle if no interrupt occurs 
 const unsigned long buttonPressTimerMillis = 500;      // Timer in milliseconds between update temperature button presses 
 const unsigned int delayToLeaveChangeMode  = 3000;     // Delay needed to leave change mode (temperature or mode switch)

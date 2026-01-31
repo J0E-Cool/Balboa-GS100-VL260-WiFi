@@ -23,6 +23,7 @@ bool BalboaVL100_Interface::displayDataBufferReady;
 
 //Globals 
 bool BalboaVL100_Interface::debug;    // If true activate debug values to write to serial port
+long my_count=0;
 
 // BalboaVL100_Interface::BalboaVL100_Interface(byte setClockPin, byte setReadPin, byte setButtonWarmPin, byte setButtonLightPin, byte setButtonJetsPin, byte setButtonCoolPin)
 // {
@@ -301,7 +302,7 @@ void BalboaVL100_Interface::decodeDisplayData()
          Serial.println("Leave decodeDisplayData()");
       }
       displayDataBufferReady = false;
-      attachInterrupt(clockPin, clockPinInterrupt, CHANGE);
+      attachInterrupt(clockPin, clockPinInterrupt, RISING);
 }
 
 
@@ -309,20 +310,35 @@ ICACHE_RAM_ATTR void BalboaVL100_Interface::clockPinInterrupt()
 {
       // The clock signal changed LOW->HIGH or HIGH->LOW
       //hier wird alles gelesen und/oder geschrieben
-      if (debug) {
-         Serial.print("*");
-      }
+      // if (debug) {
+      //    Serial.print("*");
+      // }
       if (!displayDataBufferReady)  // check if display data is already read into the buffer
       {
+            if (debug == true && my_count == 1000) {
+              Serial.print("*");
+              Serial.println("ClockInterruptTime"+String(clockInterruptTime));
+              Serial.println("Micros"+String(micros()));
+              my_count = 0 ;
+            }
+            
             // Display Buffer is not complete filled
+            //if (dataIndex > displayDataBits)
             if ((micros() - clockInterruptTime) >= durationNewCycle)
             { // New cycle detected
-                  //dataIndex = 0;  // reset index of data buffer, not needed, just use clockBitCounter
+                  if (debug) {
+                    Serial.println("ClockBitCounter: " + String(clockBitCounter));
+                  }
+                  dataIndex = 0;  // reset index of data buffer, not needed, just use clockBitCounter
                   clockBitCounter = 0;  // reset clock counter
                   displayDataBufferReady = false; // set buffer ready flag to false
             }
 
             clockInterruptTime = micros();
+            // if (debug == true && my_count == 1000) {
+            //   Serial.println("ClockInterrupttime: " + String(clockInterruptTime));
+            //   //my_count = 0 ;
+            // }
 
             if (digitalRead(clockPin) == LOW) // clock signal is LOW
             {
@@ -333,160 +349,36 @@ ICACHE_RAM_ATTR void BalboaVL100_Interface::clockPinInterrupt()
 
             if (digitalRead(clockPin) == HIGH) // clock signal is HIGH
             {
+                  // if (debug == true && my_count == 1000) {
+                  //   Serial.println("ClockInterrupttime: " + String(clockInterruptTime));
+                  //   my_count = 0 ;
+                  // }
                   // Read display data
                   if (clockBitCounter < displayDataBits) // fill Data Buffer
                   {
-                        displayDataBuffer[clockBitCounter] = digitalRead(displayPin);
-                        //dataIndex++;
+                        //displayDataBuffer[clockBitCounter] = digitalRead(displayPin);
+                        displayDataBuffer[dataIndex] = digitalRead(displayPin);
+                        dataIndex++;
                   }
-                  else if (clockBitCounter == displayDataBits)
+                  else if (clockBitCounter == totalDataBits)
                   { // Total cycle has passed
                         displayDataBufferReady = true;
                         detachInterrupt(digitalPinToInterrupt(clockPin));
                   }
-                  else if (clockBitCounter > displayDataBits)
+                  else if (clockBitCounter > totalDataBits)
                   {
                         // not used, at the moment
                         displayDataBufferOverflow = true;
                   }
-                  // Write button data if requested
-                  // hier muss die komplette Logik für den GS100 rein
-                  /*
-                  if (writeDisplayData == true && clockBitCounter <= totalDataBits)
-                  {
-                        if (writeMode)          { digitalWrite(sendPin, LOW); }
-                        else if (writeTempUp)   { digitalWrite(buttonPinWarm, HIGH); }
-                        else if (writeTempDown) { digitalWrite(buttonPinCool, HIGH);
-                              }
-                              else if (writeLight)
-                              {
-                                    digitalWrite(sendPin, LOW);
-                              }
-                              else if (writePump1)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writePump2)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writePump3)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              */
-                        /*
-                        if (clockBitCounter == 39)
-                        {
+                  // Write button data if requested ist hier rausgeslöscht
 
-                              if (writeMode)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writeTempUp)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writeTempDown)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writeLight)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writePump1)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writePump2)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writePump3)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                        }
-
-                        else if (clockBitCounter == 40)
-                        {
-
-                              if (writeMode)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writeTempUp)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writeTempDown)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writeLight)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writePump1)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writePump2)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writePump3)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                        }
-
-                        else if (clockBitCounter == 41)
-                        {
-
-                              if (writeMode)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writeTempUp)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writeTempDown)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writeLight)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-                              else if (writePump1)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writePump2)
-                              {
-                                    digitalWrite(buttonPin, LOW);
-                              }
-                              else if (writePump3)
-                              {
-                                    digitalWrite(buttonPin, HIGH);
-                              }
-
-                              writeMode = false;
-                              writeTempUp = false;
-                              writeTempDown = false;
-                              writeLight = false;
-                              writePump1 = false;
-                              writePump2 = false;
-                              writePump3 = false;
-                        }
-                  }
-                  */
-
+ 
+            //      if (debug) {
+            //        Serial.println("ClockBitCounter: " + String(clockBitCounter));
+            //      }
                   clockBitCounter++;
             }
+            my_count ++;
       }
 }
 

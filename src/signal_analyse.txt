@@ -1,0 +1,5 @@
+signal aus J18-Pin3
+19bit, 1bit 10kHz/100mycros 
+beispiele:
+0100011001001000010
+

@@ -38,8 +38,8 @@
 //#define debug true    // If true activate debug values to write to serial port
 
 //Constants
-const char *wifi_ssid                    = "xxx";          // WiFi SSID
-const char *wifi_pwd                     = "xxx";          // WiFi Password 
+const char *wifi_ssid                    = "Julias WLAN-Netzwerk";          // WiFi SSID
+const char *wifi_pwd                     = "Mvwidas20";          // WiFi Password 
 const char *wifi_hostname                = "SPA";
 
 //Globals 

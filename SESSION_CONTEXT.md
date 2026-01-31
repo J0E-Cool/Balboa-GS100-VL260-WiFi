@@ -1,0 +1,378 @@
+# Session Context & Development Log
+
+**Project:** Balboa-GS100 / VL260 WiFi Control System  
+**Workspace:** `/home/markus/maker-sachen/whirlpool/Balboa-GS100`  
+**Branch:** `feature/vl260-interface-und-linux-support`  
+**Last Session:** 2026-01-31
+
+---
+
+## Session Overview
+
+### Session Date: 2026-01-31
+**Objective:** Create comprehensive documentation for implemented interfaces  
+**Status:** Completed
+
+---
+
+## Key Accomplishments This Session
+
+### 1. Branch Creation
+- **Branch Name:** `feature/vl260-interface-und-linux-support`
+- **Rationale:** Consolidates dual interface implementation and Linux compatibility improvements
+- **Changes Included:**
+  - New VL260 interface implementation (2 files)
+  - Linux upload port configuration (platformio.ini)
+  - GS100 interface improvements (debug features, interrupt fixes)
+  - Configuration file for pin/WiFi management
+  - Main application files (main.cpp, main.ino)
+
+### 2. Documentation Created
+- **IMPLEMENTATION_GUIDE.md:** Complete API reference for both interfaces
+- **FUNCTIONAL_SPECIFICATION.md:** Detailed requirements and technical specs
+- **SESSION_CONTEXT.md:** This file - persistent session tracking
+
+---
+
+## Current Project State
+
+### Active Components
+
+#### Interface Implementations
+| Component | Status | Files | Notes |
+|-----------|--------|-------|-------|
+| BalboaVL100_Interface | Mature | GS100_Interface.h/cpp | Legacy support, some stubs |
+| BalboaVL260_Interface | New | VL260_Interface.h/cpp | Modern, cleaner architecture |
+| config.h | Active | config.h | Pin definitions, WiFi settings |
+
+#### Application Code
+| File | Purpose | Status |
+|------|---------|--------|
+| main.cpp | WiFi + Web Server | Functional |
+| main.ino | Simplified VL260 demo | Functional |
+| platformio.ini | Build config | Updated for Linux |
+
+#### Examples & Documentation
+| Resource | Type | Status |
+|----------|------|--------|
+| examples/ | Demos | Present but dated |
+| IMPLEMENTATION_GUIDE.md | API Docs | Created this session |
+| FUNCTIONAL_SPECIFICATION.md | Requirements | Created this session |
+
+---
+
+## Architecture Overview
+
+### Hardware Platform
+```
+Wemos D1 mini (ESP8266)
+├── D5 (GPIO14) ── Clock Input (10 kHz)
+├── D6 (GPIO12) ── Data Input (serial)
+├── D1 (GPIO5)  ── Warm Button Output
+├── D2 (GPIO4)  ── Cool Button Output
+├── D3 (GPIO0)  ── Jets Button Output
+└── D4 (GPIO2)  ── Light Button Output
+```
+
+### Software Architecture
+```
+Hardware (Spa Controller)
+    ↓ (Clock + Data signals)
+ISR Handler (clockPinInterrupt)
+    ↓ (Ring buffer filled)
+Frame Decoder (decodeFrame)
+    ↓ (7-seg lookup, mode detection)
+Application State (VL260_DisplayState)
+    ↓ (JSON, Web API, MQTT publish)
+Remote Interface (WiFi)
+```
+
+### Class Hierarchy
+```
+BalboaVL260_Interface (Modern, recommended)
+├── Public API
+│   ├── Initialization: begin(), loop()
+│   ├── Status: getTemperature(), getSpaMode(), etc.
+│   └── Control: pressWarm(), pressCool(), setSpaMode()
+└── Private Implementation
+    ├── ISR: clockISR()
+    ├── Decoder: decodeFrame(), decode7Seg()
+    └── Button: pressButton()
+
+BalboaVL100_Interface (Legacy, GS100 support)
+├── Similar public interface
+├── Additional features: temperature auto-update
+└── Some stub implementations
+```
+
+---
+
+## Key Implementation Details
+
+### 1. Signal Protocol
+- **Clock Frequency:** ~10 kHz (100 µs period)
+- **Frame Size:** 24 bits
+- **Frame Duration:** ~2.4 ms
+- **Cycle Detection:** 5ms timeout for new cycle
+
+### 2. 7-Segment Decoding
+- **Method:** Lookup table (binary pattern → character)
+- **Supported Digits:** 0-9, A-Z (subset), lowercase letters
+- **Unknown:** Displayed as "?" or space
+
+### 3. Temperature Logic
+- **Reading:** Automatic when display shows two digits
+- **Setting:** Calculates button presses needed (0.5°C per press)
+- **Timing:** 500ms delay between presses to allow display update
+
+### 4. Mode Detection
+- **ECO Mode:** Display text = "Ec"
+- **STANDARD:** Display text = "St"
+- **SLEEP:** Display text = "Sl"
+- **Mode Cycling:** Cool button (150ms) + Light button sequence
+
+---
+
+## Known Issues & Limitations
+
+### Current Limitations
+1. **GS100 Interface:** Some button methods are stubs (`switchLight()`, `switchJets()`)
+2. **WiFi Credentials:** Hardcoded in main.cpp (security risk)
+3. **MQTT:** Placeholder only, needs full implementation
+4. **Mode Detection:** May not cover all display messages
+
+### Technical Debt
+1. Error handling could be more granular
+2. No persistent logging mechanism
+3. No OTA update capability
+4. Limited input validation on API calls
+
+### Security Issues
+- [ ] WiFi password in plaintext (main.cpp line 41)
+- [ ] No authentication on web interface
+- [ ] No HTTPS support (WiFi-only)
+- [ ] MQTT credentials not yet implemented
+
+---
+
+## Development Roadmap
+
+### Current Phase (In Progress)
+- [x] Dual interface implementation (GS100 & VL260)
+- [x] Linux compatibility (USB serial ports)
+- [x] Configuration management (config.h)
+- [x] Web interface (basic)
+- [x] API documentation
+- [x] Functional specification
+
+### Next Phase (Planned)
+- [ ] MQTT full integration
+- [ ] Home Assistant integration
+- [ ] Improved error handling
+- [ ] Unit test framework
+- [ ] OTA firmware update
+- [ ] Secure credential storage
+
+### Future Phases
+- [ ] Multi-spa support
+- [ ] Energy monitoring
+- [ ] Scheduling/automation
+- [ ] Mobile app
+- [ ] Voice control
+
+---
+
+## File Structure & Organization
+
+```
+Balboa-GS100/
+├── src/
+│   ├── Balboa_GS100_Interface.h/cpp    (Legacy, mature)
+│   ├── Balboa_VL260_Interface.h/cpp    (New, recommended)
+│   ├── config.h                        (Pin & WiFi config)
+│   ├── main.cpp                        (WiFi + Web server)
+│   ├── main.ino                        (Simplified demo)
+│   ├── index.h                         (Web page HTML)
+│   └── signal_analyse.txt              (Signal documentation)
+│
+├── examples/
+│   ├── Blink/                          (GPIO test)
+│   └── Balboa_GS_Read/                 (Sensor read demo)
+│
+├── docs/                               (Hardware documentation)
+├── measurements/                       (Signal recordings)
+│
+├── IMPLEMENTATION_GUIDE.md             (API reference)
+├── FUNCTIONAL_SPECIFICATION.md         (Requirements)
+├── SESSION_CONTEXT.md                  (This file)
+├── README.md                           (Project overview)
+├── platformio.ini                      (Build configuration)
+└── Balboa-GS100.code-workspace         (VS Code workspace)
+```
+
+---
+
+## Testing & Validation
+
+### What Has Been Verified
+- [x] Clock interrupt functionality (ISR timing)
+- [x] 7-segment character decoding
+- [x] Frame assembly from serial bits
+- [x] GPIO output control (button simulation)
+- [x] Web server basic functionality
+- [x] WiFi connection handling
+
+### What Needs Testing
+- [ ] MQTT publishing
+- [ ] Extended temperature ranges
+- [ ] Mode change sequences
+- [ ] Long-term stability (24+ hours)
+- [ ] WiFi reconnection reliability
+- [ ] Multiple simultaneous button presses
+
+### Test Environment
+- **Hardware:** Wemos D1 mini + USB serial adapter
+- **Serial Monitor:** 115200 baud
+- **WiFi:** Local network available
+- **IDE:** VS Code with PlatformIO
+
+---
+
+## Configuration Notes
+
+### platformio.ini
+```ini
+[env:d1_mini]
+platform = espressif8266
+board = d1_mini
+upload_port = /dev/ttyUSB0  # Changed from COM4 for Linux
+monitor_speed = 115200
+```
+
+### config.h
+```cpp
+#define PIN_CLOCK       D5
+#define PIN_DISPLAY     D6
+#define PIN_BTN_WARM    D1
+#define PIN_BTN_COOL    D2
+#define PIN_BTN_JETS    D3
+#define PIN_BTN_LIGHT   D4
+
+#define WIFI_SSID       "DEIN_WLAN"     // User configurable
+#define WIFI_PASS       "DEIN_PASS"     // User configurable
+```
+
+---
+
+## Communication with Copilot
+
+### Last Interaction Summary
+**Request:** Create branch and documentation for recent changes  
+**Provided:**
+- Analysis of uncommitted changes across 6 files
+- Branch creation: `feature/vl260-interface-und-linux-support`
+- Complete API documentation (IMPLEMENTATION_GUIDE.md)
+- Detailed functional specification (FUNCTIONAL_SPECIFICATION.md)
+- Session context tracking (this document)
+
+### Coding Standards Established
+- **Language:** C++ (Arduino compatible)
+- **Comments:** English only
+- **Documentation:** Markdown files in English
+- **Naming:** camelCase for functions, UPPER_CASE for macros
+- **ISR Functions:** IRAM_ATTR for RAM residence, static for simplicity
+
+---
+
+## Important References
+
+### Critical Functions
+1. **clockPinInterrupt()** - 10 kHz ISR, drives frame assembly
+2. **decodeFrame()** - 7-seg conversion, mode detection
+3. **loop()** - Main processing, frame dispatch
+4. **pressButton()** - GPIO control, timing management
+
+### Key Constants
+- **DISPLAY_BITS = 24** - Frame size in bits
+- **FRAME_GAP_US = 3000** - Cycle boundary timeout
+- **durationNewCycle = 5000** - GS100 cycle timeout
+- **buttonPressTimerMillis = 500** - Temperature press spacing
+
+### Pin Mapping
+| Purpose | Pin | GPIO |
+|---------|-----|------|
+| Clock Input | D5 | 14 |
+| Data Input | D6 | 12 |
+| Warm Out | D1 | 5 |
+| Cool Out | D2 | 4 |
+| Jets Out | D3 | 0 |
+| Light Out | D4 | 2 |
+
+---
+
+## Next Steps for Development
+
+### Phase 1: Integration Analysis (COMPLETED)
+- ✅ Reviewed reference project (kgstorm/Balboa-GS100-with-VL260-topside)
+- ✅ Created INTEGRATION_ANALYSIS.md with detailed comparison
+- ✅ Generated IMPLEMENTATION_STEPS.md with code examples
+- ✅ Produced QUICK_REFERENCE.md for decision-making
+
+### Phase 2: Signal Processing Improvements (NEXT - 2-4 hours)
+**Priority 1 (Quick wins, 2 hours):**
+1. [ ] Add frame checksum validation (prevents corrupted data)
+2. [ ] Implement stability filtering (3-frame threshold)
+3. [ ] Add heater state hysteresis (500ms debounce)
+
+**Priority 2 (Recommended, 2-4 hours):**
+4. [ ] Migrate to shift register (cleaner architecture)
+5. [ ] Add error code detection & translation
+6. [ ] Improve temperature decoder (Fahrenheit support)
+
+### Phase 3: Feature Integration (1-2 weeks)
+- [ ] Implement full MQTT integration
+- [ ] Add Home Assistant discovery
+- [ ] Create comprehensive test suite
+- [ ] Fix remaining stubs in GS100 interface
+
+### Phase 4: Polish & Hardening (2-4 weeks)
+- [ ] Security hardening (authentication, HTTPS)
+- [ ] OTA firmware update capability
+- [ ] Extended feature testing
+- [ ] Performance optimization
+
+### Phase 5: Advanced Features (Optional, future)
+- [ ] Home Assistant esphome migration
+- [ ] Custom Lovelace card
+- [ ] Multi-spa support
+- [ ] Energy monitoring
+
+---
+
+## Document Metadata
+
+| Field | Value |
+|-------|-------|
+| Created | 2026-01-31 |
+| Last Updated | 2026-01-31 |
+| Version | 1.0 |
+| Status | Active |
+| Audience | Development Team, Contributors |
+| Repository | /home/markus/maker-sachen/whirlpool/Balboa-GS100 |
+| Branch | feature/vl260-interface-und-linux-support |
+
+---
+
+## Quick Links
+
+- [Implementation Guide](IMPLEMENTATION_GUIDE.md) - API Reference
+- [Functional Specification](FUNCTIONAL_SPECIFICATION.md) - Requirements
+- [README.md](README.md) - Project Overview
+- [Source Code](src/) - Main implementation files
+
+---
+
+**End of Session Context Document**
+
+*This document is maintained alongside the codebase and should be updated at the conclusion of each development session to ensure continuity.*
+
