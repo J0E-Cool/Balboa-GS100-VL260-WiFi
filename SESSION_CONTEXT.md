@@ -125,11 +125,47 @@ BalboaVL100_Interface (Legacy, GS100 support)
 - **Setting:** Calculates button presses needed (0.5°C per press)
 - **Timing:** 500ms delay between presses to allow display update
 
-### 4. Mode Detection
-- **ECO Mode:** Display text = "Ec"
-- **STANDARD:** Display text = "St"
-- **SLEEP:** Display text = "Sl"
-- **Mode Cycling:** Cool button (150ms) + Light button sequence
+### 4. Mode Detection & Set Mode Recognition
+- **Mode Display Codes:** "Ec" (ECO), "St" (STANDARD), "Sl" (SLEEP)
+- **Set Mode Detection:** Zero-detection (p2==0x00 AND p3==0x00)
+- **Blinking Pattern:** Alternating temp value and blank display
+- **Blinking Trigger:** User presses Warm or Cool button to adjust temperature
+- **Blinking Meaning:** Display shows target temperature while user adjusts
+- **Exit Blinking:** No zero-pattern for 2 seconds → return to normal display
+- **API:** `isInSetMode()` returns true during blinking adjustment
+
+### 5. Status Messages & Error Codes
+- **Detection:** Two-character codes (p2, p3 segments)
+- **Messages Supported:**
+  - `--`: Temperature unknown
+  - `HH`: Overheat (heater sensor 118°F/47.8°C)
+  - `OH`: Overheat (water 110°F/43.5°C)
+  - `SA`: Sensor A failure
+  - `Sb`: Sensor B failure
+  - `Sn`: Sensors out of balance
+  - `HL`: High-Low temperature difference
+  - `LF`: Low Flow (persistent)
+  - `dr`: Dry condition (water/flow/air issue)
+  - `dy`: Dry condition (third occurrence)
+  - `IC`: Ice/Freeze condition
+- **Stability:** Requires 3 consecutive identical codes
+- **API:** `getStatusMessage()` and `getStatusMeaning()`
+
+### 6. Target Temperature Reading
+- **Function:** `float getTargetTemperature()`
+- **Operation:** Single call initiates warm button press
+- **Capture:** System captures displayed target temperature
+- **Timing:** <500ms to complete
+- **Return:** Currently set target temperature value
+- **Equivalent:** Similar to GS100 interface implementation
+
+### 7. Mode Change Control
+- **Function:** `void changeMode()`
+- **Button Sequence:** Warm press, then Light press (within 1 second)
+- **Cycle:** ECO → SLEEP → STANDARD → ECO (loops)
+- **Timeout:** 1 second between Warm and Light (resets if exceeded)
+- **Display:** Shows each mode when activated
+- **Use Case:** Cycle through modes to select desired operation
 
 ---
 
@@ -139,13 +175,14 @@ BalboaVL100_Interface (Legacy, GS100 support)
 1. **GS100 Interface:** Some button methods are stubs (`switchLight()`, `switchJets()`)
 2. **WiFi Credentials:** Hardcoded in main.cpp (security risk)
 3. **MQTT:** Placeholder only, needs full implementation
-4. **Mode Detection:** May not cover all display messages
+4. **Display Decoding:** Temperature range 0-99°C (limited by 2-digit format)
 
 ### Technical Debt
 1. Error handling could be more granular
 2. No persistent logging mechanism
 3. No OTA update capability
 4. Limited input validation on API calls
+5. Blinking pattern detection could be enhanced with frame counter
 
 ### Security Issues
 - [ ] WiFi password in plaintext (main.cpp line 41)

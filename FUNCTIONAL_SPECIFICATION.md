@@ -130,6 +130,73 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 - **Ready Detection:** Buffer full detection + timeout handling
 - **Thread Safety:** Interrupt-atomic operations only
 
+#### Requirement FE-001: Edit/Set Mode Recognition
+- **Description:** System SHALL detect when user is actively adjusting spa settings
+- **Detection Method:** Display pattern recognition (zero-detection and blinking)
+- **Indicators:**
+  - **Zero Display:** Both p2 and p3 segments show 0x00 (blank display)
+  - **Blinking Pattern:** Alternating display between temperature value and blank (0x00)
+- **Meaning:** User has pressed a temperature adjustment button (Warm/Cool)
+- **API:** `bool isInSetMode()` - returns true when in adjustment mode
+- **Timeout:** Automatically exits set mode after 2 seconds without pattern
+
+#### Requirement FE-002: Blinking Display Pattern
+- **Description:** System SHALL recognize blinking pattern when temperature is being adjusted
+- **Pattern:** Display alternates between:
+  - Frame N: Temperature value (e.g., "38" for 38°C)
+  - Frame N+1: Blank display (0x00 in p2/p3)
+  - Frame N+2: Temperature value again
+- **Frequency:** Alternates every ~2.4ms (one frame per cycle)
+- **Trigger:** User presses Warm or Cool button
+- **Exit Condition:** No blinking detected for 2000ms (SET_MODE_TIMEOUT_MS)
+
+#### Requirement FE-003: Status Message Decoding
+- **Description:** System SHALL recognize error and status messages on spa display
+- **Display Format:** Two-character codes (p2 and p3 segments)
+- **Codes Supported:**
+  - `--`, `HH`, `OH`, `SA`, `Sb`, `Sn`, `HL`, `LF`, `dr`, `dy`, `IC`
+  - See detailed codes in section 2.7
+- **API:** `String getStatusMessage()` and `String getStatusMeaning()`
+- **Stability:** 3 consecutive identical frames before publishing
+
+#### Requirement FE-004: Target Temperature Reading
+- **Description:** System SHALL support reading currently set target temperature via button press
+- **Method:** `float getTargetTemperature()`
+- **Operation:** Single call initiates warm button press, captures displayed value
+- **Timing:** Completes within 500ms
+- **Storage:** Stored in `state.targetTemperature`
+
+#### Requirement FE-005: Mode Change Control
+- **Description:** System SHALL support cycling through operating modes
+- **Method:** `void changeMode()`
+- **Sequence:** Warm press followed by Light press (within 1 second)
+- **Modes Cycle:** ECO → SLEEP → STANDARD → ECO (loop)
+
+---
+
+## 2.6 Signal Quality & Noise Resilience
+
+#### Requirement FQ-001: Frame Validation
+- **Description:** System SHALL validate frame integrity before processing
+- **Method:** Checksum validation on p1 and p4
+- **Checksum Bits:** p1 bits [6,3,1,0] must be 0, p4 LSB must be 0
+- **Invalid Frame:** Discarded without state update
+- **Rate:** ~1-5% of frames typical, higher indicates poor signal
+
+#### Requirement FQ-002: Stability Filtering
+- **Description:** System SHALL filter transient single-frame glitches
+- **Temperature:** Requires 3 consecutive identical values
+- **Binary States:** Heater/Pump/Light require 3 stable frames
+- **Benefit:** Eliminates noise-induced false readings
+- **Latency:** ~7.2ms delay (3 frames @ 2.4ms each)
+
+#### Requirement FQ-003: Heater Hysteresis
+- **Description:** System SHALL debounce heater control to prevent fluttering
+- **Behavior:**
+  - **ON:** Immediate when heater bit set (responsive)
+  - **OFF:** Requires 1000ms continuous off before reporting off (stable)
+- **Purpose:** Prevent transient signal drops from toggling heater repeatedly
+
 ---
 
 ## 3. Technical Requirements
