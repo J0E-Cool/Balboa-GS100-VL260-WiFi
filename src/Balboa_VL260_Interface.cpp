@@ -110,25 +110,49 @@ void BalboaVL260_Interface::decodeFrame() {
     for (int i = 7; i < 14; i++) s2 = (s2 << 1) | buffer[i];
     for (int i = 14; i < 21; i++) s3 = (s3 << 1) | buffer[i];
 
-    // Check for 0x00 in both s2 and s3 - indicates set/edit mode
-    // This is when the spa is showing set point or mode (0x00 blank display)
+    // Decode temperature candidate from this frame
+    char seg2 = decode7Seg(s2);
+    char seg3 = decode7Seg(s3);
+    int16_t tempCandidate = -1;
+    if (isdigit(seg2) && isdigit(seg3)) {
+        tempCandidate = (seg2 - '0') * 10 + (seg3 - '0');
+    }
+
+    // Check for 0x00 in both s2 and s3 - indicates blank/zero display
     bool isZeroDisplay = (s2 == 0x00 && s3 == 0x00);
+    
+    // Blinking detection: alternating between 0x00 (blank) and a valid temperature
+    // This happens when user presses temp button - display shows set temperature with blinking
     if (isZeroDisplay) {
+        // Blank display frame
         lastZeroSeenTime = millis();
+        
+        // If we previously saw a temperature, we're in blinking set mode
+        if (setTempCandidate >= 0) {
+            state.inSetMode = true;
+            if (debugEnabled) {
+                Serial.println("[SetMode] Blinking detected (blank frame after temp) - set mode active");
+            }
+        }
         inSetModeDetected = true;
+    } else if (tempCandidate >= 0 && inSetModeDetected) {
+        // Non-blank temperature frame while in set mode tracking
+        // This is part of the blinking pattern
+        setTempCandidate = tempCandidate;
         state.inSetMode = true;
+        lastZeroSeenTime = millis();
         if (debugEnabled) {
-            Serial.println("[SetMode] Zero display detected (0x00 in p2/p3) - entering set mode");
+            Serial.println("[SetMode] Blinking: Temp=" + String(tempCandidate) + " (alternating with blanks)");
         }
     }
     
-    // Check if we should exit set mode (no zeros for 2 seconds)
+    // Check if we should exit set mode (no zero/temp alternation for 2 seconds)
     if (inSetModeDetected && (millis() - lastZeroSeenTime >= SET_MODE_TIMEOUT_MS)) {
         inSetModeDetected = false;
         state.inSetMode = false;
         setTempCandidate = -1;
         if (debugEnabled) {
-            Serial.println("[SetMode] Timeout - exited set mode (no zero display for 2s)");
+            Serial.println("[SetMode] Timeout - exited set mode (no blinking pattern for 2s)");
         }
     }
 
