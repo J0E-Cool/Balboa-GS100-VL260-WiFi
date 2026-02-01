@@ -300,6 +300,7 @@ Common test frames:
 
 ### RJ45 Connector Pinout
 <img src="https://github.com/J0E-Cool/Balboa-GS100/blob/main/extras/docs/RJ45-jack.png">
+
 | PIN | Description | ESP8266 Pin | Direction |
 |-----|-------------|-------------|-----------|
 | 1 | 5V DC | - | Power In |
