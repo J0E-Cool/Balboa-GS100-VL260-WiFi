@@ -1,28 +1,48 @@
 # Quick Reference: Key Integration Points
 
 **Date:** 2026-02-01  
-**Status:** Updated with temperature workflow scenarios
+**Status:** Phase 11 Complete - All features documented, dual-paradigm framework established
 
 ---
 
-## Temperature Control Workflows
+## Dual Control Paradigm Overview
 
-### 🎯 Two Distinct Temperature Scenarios
+**All spa features support BOTH operating paradigms:**
+
+| Paradigm | User Initiates | Control Method | Real-Time | Requires Network |
+|----------|---|---|---|---|
+| **Passive Monitoring** | At spa panel | User presses buttons | ✅ Every 2.4ms | No (local only) |
+| **Remote Control** | Via App/Home Assistant | API/MQTT command | ⚠️ 500ms-3s | Yes (WiFi required) |
+
+**Example:** User can adjust temp at spa panel (monitored in HA) AND Home Assistant can auto-adjust at scheduled times.
+
+---
+
+## Complete Feature Matrix
+
+### ✅ Fully Documented (Phase 1-11)
+
+| Feature | Passive Monitoring | Remote Control | Boot Seq | Status |
+|---------|---|---|---|---|
+| **Temperature** | ✅ FE-008 | ✅ FC-001 | - | Complete |
+| **Light** | ✅ FE-009 | ✅ FB-006 | - | Complete |
+| **Jets Pump** | ✅ FE-010 | ✅ FB-007 | - | Complete |
+| **Mode Cycling** | ✅ FE-011 | ✅ FB-004 | - | Complete |
+| **Heater** | ✅ FE-012 | ❌ N/A (status only) | - | Complete |
+| **Boot Sequence** | - | - | ✅ FA-005 | Complete |
+| **Error Codes** | ✅ FE-005 | ❌ N/A (read-only) | - | Complete |
+
+---
+
+## Feature Details by Category
+
+### Temperature Control
 
 #### Scenario 1: User-Initiated Monitoring (FE-008)
 ```
 When: User adjusts temperature at spa display
 How:  System passively detects and publishes changes
 APIs: isInSetMode(), getTargetTemperature(), getTemperature()
-```
-
-**Example Timeline:**
-```
-T0: User presses Warm button at spa (physically)
-T0: System detects isInSetMode() = true (blinking detected)
-T0-1s: Display shows 35°C → 36°C → 37°C
-T0-3s: Each change published to MQTT/Home Assistant
-T3s: Set mode timeout, final value locked
 ```
 
 #### Scenario 2: Remote Temperature Setting (FC-001)
@@ -32,19 +52,173 @@ How:  System auto-reads current, calculates, sends buttons
 APIs: setTemperature(targetTemp), getTemperature()
 ```
 
-**Example Timeline:**
+### Light Control (New - Phase 11)
+
+#### Scenario 1: User-Initiated Monitoring (FE-009)
 ```
-T0: Input: setTemperature(39)
-T0-0.5s: getTargetTemperature() reads current: 35°C
-T0.5-3s: Send 4 Warm presses (35→36→37→38→39)
-T3-5s: Verify via getTemperature() confirms 39°C
+When: User presses Light button at spa display
+How:  System detects toggle state (on ↔ off)
+APIs: lightOn(), monitors for 4-hour auto-timeout
 ```
+
+#### Scenario 2: Remote Light Control (FB-006)
+```
+When: External command "toggle light" via API
+How:  System executes pressLight() button press
+APIs: pressLight()
+```
+
+### Jets Pump Control (New - Phase 11)
+
+#### Scenario 1: User-Initiated Monitoring (FE-010)
+```
+When: User presses Jets button at spa display
+How:  System detects pump state (on/off, can't distinguish speed)
+APIs: jetsOn(), monitors for 2-hour auto-timeout
+Limitation: Speed detection not available (on/off only)
+```
+
+#### Scenario 2: Remote Jets Control (FB-007)
+```
+When: External command "cycle pump" via API
+How:  System executes pressJets() button press (cycles speeds)
+APIs: pressJets(), minimum 500ms between presses
+```
+
+### Mode Cycling (New monitoring - Phase 11)
+
+#### Scenario 1: User-Initiated Monitoring (FE-011)
+```
+When: User presses Warm+Light buttons at spa display
+How:  System detects mode change (Eco/Standard/Sleep)
+APIs: getSpaMode(), stores transition history
+```
+
+#### Scenario 2: Remote Mode Control (FB-004)
+```
+When: External command "change mode" via API
+How:  System executes changeMode() sequence
+APIs: changeMode()
+```
+
+### Heater Monitoring (New - Phase 11)
+
+#### Scenario: Status Only (FE-012) - No Remote Control
+```
+When: Heater turns on/off
+How:  System detects and monitors (passive)
+APIs: heaterOn()
+Note: Read-only, no remote control for safety
+```
+
+### System Boot Sequence (New - Phase 11)
+
+#### FA-005: Boot & Initialization Sequence Recognition
+```
+Phase 1: SSID display (software version validation)
+Phase 2: Heater config display ("24" or "12")
+Phase 3: Priming mode indicator (if applicable)
+Phase 4: Normal operation begins
+
+APIs: getSystemInfo(), getHeaterConfig(), isSystemReady()
+```
+
+---
+
+## Implementation Status - What's Left
+
+### ✅ Already Implemented
+- Frame validation & stability filtering
+- 7-segment character mapping (56 chars)
+- Temperature monitoring (both scenarios)
+- Mode cycling control
+- Button press simulation
+
+### ⏳ Needs Implementation
+- Light control & monitoring (FB-006, FE-009)
+- Jets pump control & monitoring (FB-007, FE-010)
+- Mode monitoring enhancement (FE-011)
+- Heater monitoring (FE-012)
+- Boot sequence detection (FA-005)
+
+---
+
+## Code Implementation Priority
+
+| Priority | Feature | Requirement | Effort | Value |
+|---|---|---|---|---|
+| 1 | **Light** | FB-006 + FE-009 | Low | High |
+| 2 | **Jets** | FB-007 + FE-010 | Low | High |
+| 3 | **Boot Seq** | FA-005 | Medium | Medium |
+| 4 | **Mode Monitor** | FE-011 | Low | Medium |
+| 5 | **Heater Monitor** | FE-012 | Low | Medium |
+
+---
+
+## Quick API Reference
+
+### Query APIs (Read-Only)
+```cpp
+// Temperature
+float getTemperature()           // Current water temp
+float getTargetTemperature()    // Set temperature
+
+// Light
+bool lightOn()                   // Light state
+
+// Jets
+bool jetsOn()                    // Pump running (any speed)
+
+// Mode & System
+SpaMode getSpaMode()             // Current mode
+bool heaterOn()                  // Heater active
+String getStatusMessage()        // Error codes
+
+// Boot sequence
+bool isSystemReady()             // Boot complete
+String getSystemInfo()           // SSID version info
+String getHeaterConfig()         // "240V" or "120V"
+```
+
+### Control APIs (Execute Commands)
+```cpp
+// Temperature
+void setTemperature(int targetTemp)
+
+// Light
+void pressLight()                // Toggle light
+
+// Jets
+void pressJets()                 // Cycle pump speed
+
+// Mode
+void changeMode()                // Cycle: Eco→Standard→Sleep→Eco
+
+// Individual buttons
+void pressWarm()
+void pressCool()
+```
+
+---
+
+## When to Use Each Paradigm
+
+| Use Case | Paradigm | Why |
+|----------|----------|-----|
+| "Monitor spa temperature in Home Assistant" | Passive | Real-time, no network needed |
+| "Set spa to 39°C at 6 PM daily" | Remote | Automation, scheduled |
+| "Check if light is on" | Passive | Real-time status |
+| "Turn on light from mobile app" | Remote | Remote access |
+| "Alert if jets running >30 min" | Passive | Rule-based monitoring |
+| "Emergency stop pump" | Remote | Immediate action |
+| "See what user is doing at spa" | Passive | Live tracking |
+| "Prevent overheating at night" | Remote | Automated protection |
 
 ---
 
 ## Feature Status
 
-### ✅ Fully Implemented & Tested (Phase 1-10)
+### ✅ Fully Documented (Phase 1-11)
 
 | Feature | Requirement | API | Status |
 |---------|-------------|-----|--------|

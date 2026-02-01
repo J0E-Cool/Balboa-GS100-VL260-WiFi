@@ -5,7 +5,8 @@
 This document provides a comprehensive overview of all implemented functions and interfaces for the Balboa spa control system. The project targets the ESP8266 (Wemos D1 mini) microcontroller and communicates with Balboa spa display controllers.
 
 **Last Updated:** 2026-02-01  
-**Project Status:** Phase 10 Complete (Temperature Workflows)  
+**Project Status:** Phase 11 Complete - All features documented, dual-paradigm framework established  
+**Next Step:** Code implementation for Light, Jets, Boot sequence detection  
 **Target Platform:** ESP8266 (Arduino Framework)
 
 ---
@@ -130,19 +131,63 @@ BalboaVL260_Interface(
 
 #### Button Control
 
-| Method | Return | Purpose |
-|--------|--------|---------|
-| `switchLight()` | void | Toggle light (stub) |
-| `switchJets()` | void | Toggle jets (stub) |
-| `changeMode()` | void | Change spa mode (stub) |
+| Method | Return | Purpose | Status |
+|--------|--------|---------|--------|
+| `pressWarm()` | void | Simulate warm button (temperature up) | ✅ Implemented |
+| `pressCool()` | void | Simulate cool button (temperature down) | ✅ Implemented |
+| `pressLight()` | void | Simulate light button (toggle) | ✅ Implemented |
+| `pressJets()` | void | Simulate jets button (cycle pump) | ✅ Implemented |
+| `changeMode()` | void | Change spa mode (Warm+Light sequence) | ✅ Implemented |
+
+#### Temperature Control
+
+| Method | Return | Purpose | Status |
+|--------|--------|---------|--------|
+| `getTemperature()` | float | Get current water temperature (°C) | ✅ Implemented |
+| `getTargetTemperature()` | float | Get target water temperature (°C) | ✅ Implemented |
+| `setTemperature(int targetTemp)` | void | Set target temperature (Remote Control) | ✅ Implemented |
+
+#### Light Control
+
+| Method | Return | Purpose | Status |
+|--------|--------|---------|--------|
+| `lightOn()` | bool | Query if light is on | ⏳ Needs Implementation |
+
+#### Jets Pump Control
+
+| Method | Return | Purpose | Status |
+|--------|--------|---------|--------|
+| `jetsOn()` | bool | Query if pump is running | ⏳ Needs Implementation |
+
+#### Mode Control
+
+| Method | Return | Purpose | Status |
+|--------|--------|---------|--------|
+| `getSpaMode()` | SpaMode | Get current spa mode (ECO, STANDARD, SLEEP) | ✅ Implemented |
+
+#### Heater Status
+
+| Method | Return | Purpose | Status |
+|--------|--------|---------|--------|
+| `heaterOn()` | bool | Query if heater is active | ⏳ Needs Implementation |
+
+#### System Information
+
+| Method | Return | Purpose | Status |
+|--------|--------|---------|--------|
+| `isSystemReady()` | bool | Check if boot sequence complete | ⏳ Needs Implementation |
+| `getSystemInfo()` | String | Get SSID and software version | ⏳ Needs Implementation |
+| `getHeaterConfig()` | String | Get heater configuration ("240V" or "120V") | ⏳ Needs Implementation |
 
 #### Status Monitoring
 
-| Method | Return | Purpose |
-|--------|--------|---------|
-| `getStateOfClockPin()` | String | Get current clock pin state |
-| `getStateOfDisplayPin()` | String | Get current display pin state |
-| `getStateOfWarmButtonPin()` | String | Get current warm button pin state |
+| Method | Return | Purpose | Status |
+|--------|--------|---------|--------|
+| `getStateOfClockPin()` | String | Get current clock pin state | ✅ Implemented |
+| `getStateOfDisplayPin()` | String | Get current display pin state | ✅ Implemented |
+| `getStateOfWarmButtonPin()` | String | Get current warm button pin state | ✅ Implemented |
+| `getStatusMessage()` | String | Get error/status code ("HH", "OH", "--", etc.) | ✅ Implemented |
+| `getStatusMeaning()` | String | Get human-readable error description | ✅ Implemented |
 
 #### Public Properties
 

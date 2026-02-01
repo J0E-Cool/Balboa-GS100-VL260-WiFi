@@ -10,7 +10,7 @@
 ## Session Overview
 
 ### Current Session (2026-02-01)
-**Objective:** Clarify temperature adjustment workflows and separate into distinct requirements  
+**Objective:** Complete FSD documentation with all missing features and dual-paradigm framework  
 **Status:** In Progress
 
 ### Previous Session (2026-01-31)
@@ -21,7 +21,33 @@
 
 ## Key Accomplishments
 
-### Phase 10 (Current) - Temperature Workflow Clarification
+### Phase 11 (Current) - Complete Feature Documentation & Dual-Paradigm Framework
+- **Section 2.0 Added:** Operating Principles - Dual Control Paradigm
+  - Passive Monitoring Mode: User controls at spa panel, system monitors
+  - Remote Control Mode: Remote command, system executes automatically
+  - Both paradigms apply to ALL controllable features
+  - Feature matrix showing paradigm support for each feature
+- **Light Control Documentation (New):**
+  - FB-006: Remote Light Control (toggle on/off, 4-hour auto-timeout)
+  - FE-009: User-Initiated Light State Monitoring (passive tracking)
+- **Jets Pump Control Documentation (New):**
+  - FB-007: Remote Jets Pump Control (cycle speeds, auto-timeout up to 2 hours)
+  - FE-010: User-Initiated Jets Pump State Monitoring (passive tracking)
+  - Limitations: Only on/off detection, not speed-specific
+- **Mode & Heater Monitoring (New):**
+  - FE-011: User-Initiated Mode Change Monitoring
+  - FE-012: Heater Status Monitoring (read-only, no remote control)
+- **Boot Sequence Documentation (New):**
+  - FA-005: System Boot & Initialization Sequence Recognition
+  - SSID version validation
+  - Heater configuration detection (240V vs. 120V)
+  - Priming mode detection
+  - Boot timeline and diagnostic capabilities
+- **Section Restructuring:**
+  - All sections renumbered to accommodate new 2.0 framework
+  - Now: 2.2 Data Acq, 2.3 Mode, 2.4 Temp, 2.5 Buttons, 2.6 State, 2.7 Signal Quality
+
+### Phase 10 - Temperature Workflow Clarification
 - **Scenario 1 (FE-008):** User-Initiated Temperature Monitoring
   - User adjusts temperature at spa controller display
   - System detects and tracks changes passively
