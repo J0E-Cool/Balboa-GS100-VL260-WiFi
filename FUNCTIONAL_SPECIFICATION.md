@@ -142,6 +142,81 @@ T0-350ms: Home Assistant updated via MQTT
   - Bit 23: Heater element running status
 - **Type:** Boolean (0=off, 1=on)
 
+#### Requirement FA-005: System Boot & Initialization Sequence Recognition
+- **Description:** System SHALL recognize and interpret the standard display boot sequence after power-up
+- **Boot Sequence Display Order:**
+  1. **SSID (System Software ID)** - Three-digit code displayed in sequence
+     - **Format:** `XXX YY ZZ` (three separate displays)
+     - **Meaning:**
+       - First digit group: Equipment category (e.g., 1 for VS, 0 for GS)
+       - Second digit group: Controller model number
+       - **Third digit group: Software version** ⚠️ **Important:** This version must match system configuration
+     - **Example:** If displaying `100 67 38`, then VS511SZ model with Software version 38
+     - **Duration:** Each number displayed approximately 1-2 seconds
+  
+  2. **Heater Configuration Indicator** - Single two-character code
+     - **"24"** = System configured for 240VAC heater (3-6 kW range)
+       - Expected for all VS models operating at 240VAC
+       - Indicates higher power heater configuration
+     - **"12"** = System configured for 120VAC or effective lower power
+       - Expected for all VS models operating at 120VAC
+       - Expected for all GS models (standard 120VAC configuration)
+       - Note: 4 kW heater at 240VAC operates equivalently to 1 kW at 120VAC
+     - **Duration:** Displayed approximately 1-2 seconds
+  
+  3. **Priming Mode Indicator** - Two-character code
+     - **"Pr"** = Priming mode active (pump prime sequence starting)
+     - Indicates system is in initial fill/prime cycle before normal operation
+     - Only appears if circulation pump priming needed
+     - **Duration:** Variable, depends on system configuration
+  
+  4. **Return to Normal Operation**
+     - After boot sequence completes: Display shows current temperature or status
+     - System ready for normal operation (display updates every ~2.4ms)
+     - User can interact with buttons normally
+  
+- **Typical Boot Sequence Timeline:**
+  ```
+  T0.0s: Power applied to spa controller
+  T0.5s: Display activates (LEDs light up)
+  T1.0s: SSID first number displayed (e.g., "1")
+  T2.5s: SSID second number displayed (e.g., "00")
+  T4.0s: SSID third number displayed - SOFTWARE VERSION (e.g., "38")
+  T5.5s: Heater config displayed (e.g., "24" or "12")
+  T7.0s: Priming mode indicator (if applicable) (e.g., "Pr")
+  T9.0s: Display shows current temperature or "-- " (unknown)
+  T9.5s: System fully operational, ready for commands
+  ```
+  
+- **System Actions During Boot:**
+  1. **Version Validation:** Compare displayed software version against expected configuration
+     - If mismatch detected: Log warning, may indicate wrong controller installed
+  2. **Power Configuration Detection:** Record heater configuration (240V or 120V)
+     - Affects interpretation of heater capability
+     - Informs remote users of system configuration
+  3. **Priming Detection:** If "Pr" appears, system is in circulation prime cycle
+     - Heater may not operate during this phase
+     - Pump running for initial water circulation
+  4. **Ready State Detection:** Once normal display appears, system is fully operational
+  
+- **API & Monitoring:**
+  - Boot sequence automatically tracked by system
+  - Version info accessible: `getSystemInfo()` or via API endpoint `/api/spa/info`
+  - Heater config accessible: `getHeaterConfig()` returns "240V" or "120V"
+  - Boot complete flag: `isSystemReady()` returns true when fully operational
+  - Boot sequence events published to MQTT for diagnostics
+  
+- **Diagnostic Use Cases:**
+  - Verify correct controller installed (check SSID version)
+  - Confirm heater power configuration
+  - Detect if system stuck in priming mode (>30 seconds)
+  - Monitor boot completion time for troubleshooting
+  
+- **Limitations:**
+  - Cannot currently disable or skip boot sequence
+  - Boot sequence timing varies by controller model
+  - Soft-reset behavior not fully tested
+
 ---
 
 ### 2.3 Spa Mode Detection
