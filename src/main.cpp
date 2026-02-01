@@ -2,7 +2,6 @@
 #include "Balboa_VL260_Interface.h"
 #include "Balboa_TestMode.h"
 #include "Balboa_WiFiProvisioning.h"
-#include "Balboa_WiFi.h"
 #include "Balboa_WebDashboard.h"
 #include "config.h"
 
@@ -27,7 +26,6 @@
 BalboaVL260_Interface spa(PIN_CLK, PIN_DATA, PIN_WARM, PIN_COOL, PIN_LIGHT, PIN_JETS, true);
 BalboaTestMode testMode;
 BalboaWiFiProvisioning wifiProvisioning;
-BalboaWiFi wifi;
 BalboaWebDashboard dashboard(80);
 
 void setup() {
@@ -38,17 +36,17 @@ void setup() {
     Serial.println("Platform: ESP8266 (Wemos D1 mini)");
     Serial.println("Firmware: TestMode + WiFi Provisioning + WebDashboard");
     
+    // Initialize test mode FIRST (always available)
+    Serial.println("\n[System] Initializing TestMode...");
+    testMode.begin(115200);
+    
     // Initialize WiFi Provisioning (captive portal + credential management)
-    Serial.println("\n[System] Initializing WiFi Provisioning...");
+    Serial.println("[System] Initializing WiFi Provisioning...");
     wifiProvisioning.begin();
     
-    // Initialize WebDashboard (will serve setup portal if needed)
+    // Initialize WebDashboard (will be activated after WiFi connects)
     Serial.println("[System] Initializing WebDashboard...");
     dashboard.begin();
-    
-    // Initialize test mode
-    Serial.println("[System] Initializing TestMode...");
-    testMode.begin(115200);
     
     // When frames are injected via test mode, process them
     testMode.onFrameInjected([](uint32_t frame) {

@@ -16,23 +16,40 @@ BalboaWiFiProvisioning::BalboaWiFiProvisioning()
 void BalboaWiFiProvisioning::begin() {
     Serial.println("\n[WiFiProvisioning] Starting WiFi provisioning system...");
     
-    // Try to connect with autoConnect (blocking for connection timeout)
-    // This will show a config portal if connection fails
-    if (!wifiManager.autoConnect("Balboa-Setup")) {
-        Serial.println("[WiFiProvisioning] ⚠️ Connection failed, starting setup portal...");
-        Serial.println("[WiFiProvisioning] Connect to AP: Balboa-Setup");
-        Serial.println("[WiFiProvisioning] Open http://192.168.4.1 in your browser");
-        provisioningActive = true;
-        provisionStartTime = millis();
-    } else {
+    // Check if we have stored credentials
+    if (WiFi.SSID() != "") {
+        // Try non-blocking connection first
+        Serial.println("[WiFiProvisioning] Connecting to stored WiFi: " + WiFi.SSID());
+        WiFi.mode(WIFI_STA);
+        WiFi.begin();
+        
+        // Give it 10 seconds to connect
+        int attempts = 0;
+        while (WiFi.status() != WL_CONNECTED && attempts < 20) {
+            delay(500);
+            attempts++;
+        }
+        
         if (WiFi.status() == WL_CONNECTED) {
             connectedToWiFi = true;
             Serial.println("[WiFiProvisioning] ✓ Connected to WiFi!");
             Serial.println("[WiFiProvisioning] SSID: " + WiFi.SSID());
             Serial.println("[WiFiProvisioning] IP: " + WiFi.localIP().toString());
             Serial.println("[WiFiProvisioning] Signal: " + String(getSignalStrength()) + " dBm");
+            return;
         }
     }
+    
+    // No stored credentials or connection failed - start provisioning
+    Serial.println("[WiFiProvisioning] No WiFi connection, starting setup portal...");
+    Serial.println("[WiFiProvisioning] Connect to AP: Balboa-Setup");
+    Serial.println("[WiFiProvisioning] Open http://192.168.4.1 in your browser");
+    
+    provisioningActive = true;
+    provisionStartTime = millis();
+    
+    // Start WiFiManager in non-blocking mode
+    wifiManager.autoConnect("Balboa-Setup");
 }
 
 void BalboaWiFiProvisioning::loop() {
