@@ -55,7 +55,7 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 #### Requirement FM-001: Mode Recognition
 - **Description:** System SHALL automatically detect current spa operating mode from display text
 - **Supported Modes:**
-  - **ECO:** Low-power mode (display: "Ec")
+  - **ECO:** Low-power mode (display: "Eco")
   - **STANDARD:** Normal operation (display: "St")
   - **SLEEP:** Standby/sleep mode (display: "Sl")
   - **UNKNOWN:** Display text not recognized as mode
@@ -66,13 +66,43 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 
 ### 2.3 Temperature Control
 
-#### Requirement FC-001: Target Temperature Setting
-- **Description:** System SHALL support setting a desired water temperature
-- **Input:** Float value in °C (range: 20-40°C typical)
-- **Algorithm:** Calculate difference between current and target, generate button press sequence
-- **Button Type:** WARM button (temperature up)
-- **Timing:** 500ms delay between presses (buttonPressTimerMillis)
-- **Example:** Current 35°C → Target 38°C = 3 presses
+#### Requirement FC-001: Remote Temperature Setting
+- **Description:** System SHALL support setting spa temperature via remote API/interface (Home Assistant, App, etc.)
+- **Input:** Desired temperature in °C (range: 26-40°C typical)
+- **Precondition:** System must be able to read current set temperature from display
+- **System Actions (Automated):**
+  1. **Read Current Temperature:**
+     - System calls `getTargetTemperature()` to obtain currently configured temperature from display
+     - This initiates a warm button press to capture the displayed value
+     - Current set temperature is stored in `state.targetTemperature`
+  2. **Calculate Required Presses:**
+     - System calculates difference: `pressCount = |currentTemp - targetTemp|`
+     - Determines button type: WARM for increase, COOL for decrease
+  3. **Execute Button Sequence:**
+     - System calls `setTemperature(targetTemp)` with desired value
+     - Generates sequence of WARM or COOL button presses
+     - Each press: 120ms hold + 500ms inter-press delay
+     - Total time for adjustment: `pressCount × 620ms`
+  4. **Verify Completion:**
+     - Set mode automatically exits after 2 seconds without blinking pattern
+     - New temperature displayed on spa controller
+     - Application polls `getTemperature()` to confirm final value
+- **API Reference:**
+  - `float getTargetTemperature()` - Read current set temperature
+  - `void setTemperature(int targetTemp)` - Initiate remote temperature adjustment
+  - `float getTemperature()` - Verify current temperature after change
+- **Safety Constraints:**
+  - Valid range: 26-40°C (configurable per spa model)
+  - Maximum single adjustment: ±10°C per cycle
+  - Operation timeout: ~10 seconds total (5s for button presses + 2s timeout + buffer)
+- **Example:**
+  ```
+  Input: setTemperature(39) when current is 35°C
+  → Read current: 35°C
+  → Calculate: 4 presses needed
+  → Send: 4× Warm button (620ms each = 2.48s total)
+  → Verify: getTemperature() confirms 39°C
+  ```
 
 #### Requirement FC-002: Current Temperature Reading
 - **Description:** System SHALL provide current water temperature from display
@@ -130,7 +160,7 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 - **Ready Detection:** Buffer full detection + timeout handling
 - **Thread Safety:** Interrupt-atomic operations only
 
-#### Requirement FE-001: Edit/Set Mode Recognition
+#### Requirement FE-003: Edit/Set Mode Recognition
 - **Description:** System SHALL detect when user is actively adjusting spa settings
 - **Detection Method:** Display pattern recognition (zero-detection and blinking)
 - **Indicators:**
@@ -140,7 +170,7 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 - **API:** `bool isInSetMode()` - returns true when in adjustment mode
 - **Timeout:** Automatically exits set mode after 2 seconds without pattern
 
-#### Requirement FE-002: Blinking Display Pattern
+#### Requirement FE-004: Blinking Display Pattern
 - **Description:** System SHALL recognize blinking pattern when temperature is being adjusted
 - **Pattern:** Display alternates between:
   - Frame N: Temperature value (e.g., "38" for 38°C)
@@ -150,7 +180,7 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 - **Trigger:** User presses Warm or Cool button
 - **Exit Condition:** No blinking detected for 2000ms (SET_MODE_TIMEOUT_MS)
 
-#### Requirement FE-003: Status Message Decoding
+#### Requirement FE-005: Status Message Decoding
 - **Description:** System SHALL recognize error and status messages on spa display
 - **Display Format:** Two-character codes (p2 and p3 segments)
 - **Codes Supported:**
@@ -159,18 +189,64 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 - **API:** `String getStatusMessage()` and `String getStatusMeaning()`
 - **Stability:** 3 consecutive identical frames before publishing
 
-#### Requirement FE-004: Target Temperature Reading
+#### Requirement FE-006: Target Temperature Reading
 - **Description:** System SHALL support reading currently set target temperature via button press
 - **Method:** `float getTargetTemperature()`
 - **Operation:** Single call initiates warm button press, captures displayed value
 - **Timing:** Completes within 500ms
 - **Storage:** Stored in `state.targetTemperature`
 
-#### Requirement FE-005: Mode Change Control
+#### Requirement FE-007: Mode Change Control
 - **Description:** System SHALL support cycling through operating modes
 - **Method:** `void changeMode()`
 - **Sequence:** Warm press followed by Light press (within 1 second)
 - **Modes Cycle:** ECO → SLEEP → STANDARD → ECO (loop)
+
+#### Requirement FE-008: User-Initiated Temperature Change Monitoring
+- **Description:** System SHALL monitor and track when spa user adjusts temperature at the spa display
+- **Detection Trigger:**
+  1. User presses WARM or COOL button on physical spa controller remote
+  2. System detects set mode entry via `isInSetMode()` - blinking pattern detected
+  3. Display alternates between temperature value and blank (0x00)
+- **System Actions (Passive Monitoring):**
+  1. **Detect Set Mode Entry:**
+     - Monitor for blinking pattern (alternating 0x00 and temperature)
+     - Set `isInSetMode()` flag to true
+     - Record entry timestamp
+  2. **Track Temperature Changes:**
+     - During set mode, continuously update `state.targetTemperature` from display
+     - Each detected change is stored immediately
+     - Apply stability filtering (3-frame threshold) before publishing
+  3. **Exit Set Mode:**
+     - Automatically when 2 seconds elapsed without blinking pattern
+     - Set `isInSetMode()` flag to false
+     - Finalize temperature value
+  4. **Publish Changes:**
+     - Push temperature update to configured outputs (MQTT, Web API, Home Assistant)
+     - Include timestamp of change detection
+     - Update state accessible via `getTemperature()` and `getTargetTemperature()`
+- **API Reference:**
+  - `bool isInSetMode()` - Check if user is currently adjusting temperature
+  - `float getTargetTemperature()` - Get currently selected set temperature
+  - `float getTemperature()` - Get latest confirmed temperature from display
+- **Data Availability:**
+  - Real-time: Updated every ~2.4ms (per frame cycle)
+  - Stable value: After 3 consecutive identical frames (~7.2ms)
+  - Published: Immediately available via API/MQTT when change detected
+- **Example:**
+  ```
+  Timeline of user adjusting temperature from 35°C to 38°C at spa display:
+  T0.0s: User presses Warm button on spa remote
+  T0.0s: isInSetMode() → true, blinking detected
+  T0.1s: Display shows 36°C (1st press)
+         getTargetTemperature() → 36°C, published to MQTT
+  T0.7s: Display shows 37°C (2nd press)
+         getTargetTemperature() → 37°C, published to MQTT
+  T1.3s: Display shows 38°C (3rd press)
+         getTargetTemperature() → 38°C, published to MQTT
+  T3.3s: User stops pressing, set mode timeout
+  T3.3s: isInSetMode() → false, final temperature locked at 38°C
+  ```
 
 ---
 

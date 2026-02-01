@@ -1,0 +1,39 @@
+#pragma once
+
+// =======================
+// Hardware Pins
+// =======================
+#define PIN_CLOCK       D5
+#define PIN_DISPLAY     D6
+
+#define PIN_BTN_WARM    D1
+#define PIN_BTN_COOL    D2
+#define PIN_BTN_JETS    D3
+#define PIN_BTN_LIGHT   D4
+
+// =======================
+// Display
+// =======================
+#define DISPLAY_BITS 24
+
+// =======================
+// WiFi / MQTT
+// =======================
+// Ersetze mit deinen Anmeldedaten
+#define WIFI_SSID     "YOUR_WIFI_SSID"
+#define WIFI_PASS     "YOUR_WIFI_PASSWORD"
+
+// MQTT Broker-Adresse (z.B. Home Assistant)
+#define MQTT_HOST     "your-ha-host.local"
+#define MQTT_PORT     1883
+
+// Optional: MQTT Authentifizierung
+// #define MQTT_USER     "mqtt_user"
+// #define MQTT_PASS     "mqtt_password"
+
+// =======================
+// Ausgabe-Modus
+// true  = Home Assistant (MQTT)
+// false = Web UI only
+// =======================
+#define USE_MQTT true

@@ -1,6 +1,13 @@
 # tempfiles
 *.swp
 
+# Configuration with Secrets
+src/config.h
+
+# Backups
+*.tar.gz
+*_backup_*
+
 # Prerequisites
 *.d
 

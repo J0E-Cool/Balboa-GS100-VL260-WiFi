@@ -3,21 +3,54 @@
 **Project:** Balboa-GS100 / VL260 WiFi Control System  
 **Workspace:** `/home/markus/maker-sachen/whirlpool/Balboa-GS100`  
 **Branch:** `feature/vl260-interface-und-linux-support`  
-**Last Session:** 2026-01-31
+**Last Updated:** 2026-02-01
 
 ---
 
 ## Session Overview
 
-### Session Date: 2026-01-31
+### Current Session (2026-02-01)
+**Objective:** Clarify temperature adjustment workflows and separate into distinct requirements  
+**Status:** In Progress
+
+### Previous Session (2026-01-31)
 **Objective:** Create comprehensive documentation for implemented interfaces  
 **Status:** Completed
 
 ---
 
-## Key Accomplishments This Session
+## Key Accomplishments
 
-### 1. Branch Creation
+### Phase 10 (Current) - Temperature Workflow Clarification
+- **Scenario 1 (FE-008):** User-Initiated Temperature Monitoring
+  - User adjusts temperature at spa controller display
+  - System detects and tracks changes passively
+  - Data published to MQTT/Home Assistant
+- **Scenario 2 (FC-001):** Remote Temperature Setting
+  - External input via API/Home Assistant
+  - System reads current value, calculates presses, executes changes
+  - Full automation without user interaction
+- **Documentation Updates:**
+  - Separated FSD requirements (FC-001 and FE-008)
+  - Updated README and guides with both scenarios
+  - Added config.h.example template
+  - Updated .gitignore for security
+
+### Phase 9 - Blinking Display Pattern Recognition
+- Implemented alternating frame detection (temp → 0x00 → temp)
+- Added isInSetMode() detection for edit/adjustment mode
+- Successfully compiled (0 errors, 306KB firmware)
+
+### Earlier Phases (1-8)
+- ✅ Frame validation with checksum
+- ✅ Stability filtering (3-frame threshold)
+- ✅ Heater hysteresis with 500ms debounce
+- ✅ 7-segment mapping enhancement (56 characters)
+- ✅ Status message decoding (11 error codes)
+- ✅ Target temperature reading
+- ✅ Mode change control
+
+### Original Phase 1 - Branch Creation
 - **Branch Name:** `feature/vl260-interface-und-linux-support`
 - **Rationale:** Consolidates dual interface implementation and Linux compatibility improvements
 - **Changes Included:**
@@ -27,11 +60,6 @@
   - Configuration file for pin/WiFi management
   - Main application files (main.cpp, main.ino)
 
-### 2. Documentation Created
-- **IMPLEMENTATION_GUIDE.md:** Complete API reference for both interfaces
-- **FUNCTIONAL_SPECIFICATION.md:** Detailed requirements and technical specs
-- **SESSION_CONTEXT.md:** This file - persistent session tracking
-
 ---
 
 ## Current Project State
@@ -39,11 +67,11 @@
 ### Active Components
 
 #### Interface Implementations
-| Component | Status | Files | Notes |
-|-----------|--------|-------|-------|
-| BalboaVL100_Interface | Mature | GS100_Interface.h/cpp | Legacy support, some stubs |
-| BalboaVL260_Interface | New | VL260_Interface.h/cpp | Modern, cleaner architecture |
-| config.h | Active | config.h | Pin definitions, WiFi settings |
+| Component | Status | Files | Key Features |
+|-----------|--------|-------|--------------|
+| BalboaVL260_Interface | Fully Implemented | VL260_Interface.h/cpp | All features implemented & tested |
+| BalboaVL100_Interface | Mature | GS100_Interface.h/cpp | Legacy support |
+| config.h | Active + Template | config.h + config.h.example | Pin definitions, WiFi, MQTT |
 
 #### Application Code
 | File | Purpose | Status |
@@ -52,12 +80,47 @@
 | main.ino | Simplified VL260 demo | Functional |
 | platformio.ini | Build config | Updated for Linux |
 
-#### Examples & Documentation
-| Resource | Type | Status |
-|----------|------|--------|
-| examples/ | Demos | Present but dated |
-| IMPLEMENTATION_GUIDE.md | API Docs | Created this session |
-| FUNCTIONAL_SPECIFICATION.md | Requirements | Created this session |
+#### Documentation
+| Resource | Type | Status | Last Updated |
+|----------|------|--------|--------------|
+| FUNCTIONAL_SPECIFICATION.md | Requirements | Comprehensive | 2026-02-01 |
+| SESSION_CONTEXT.md | Dev Log | Tracking | 2026-02-01 |
+| QUICK_REFERENCE.md | Quick Guide | Updated | 2026-02-01 |
+| IMPLEMENTATION_GUIDE.md | API Docs | Complete | 2026-01-31 |
+
+---
+
+## Temperature Control - Two Distinct Workflows
+
+### Scenario 1: User-Initiated Monitoring (FE-008)
+```
+User at Spa Display
+     ↓
+Presses Warm/Cool button
+     ↓
+System detects isInSetMode() → true
+     ↓
+Tracks temperature changes (35°C → 36°C → 37°C)
+     ↓
+Publishes each change to MQTT/Home Assistant
+     ↓
+User stops, set mode exits
+     ↓
+Final temperature locked in state
+```
+
+### Scenario 2: Remote Temperature Setting (FC-001)
+```
+Remote Interface (App/HA)
+     ↓
+Input: setTemperature(39°C)
+     ↓
+System: Read current → Calculate presses → Send buttons
+     ↓
+System: Verify temperature changed on display
+     ↓
+Return new temperature to application
+```
 
 ---
 
@@ -65,21 +128,37 @@
 
 ### Hardware Platform
 ```
-Wemos D1 mini (ESP8266)
+Wemos D1 mini (ESP8266) 80/160 MHz
 ├── D5 (GPIO14) ── Clock Input (10 kHz)
 ├── D6 (GPIO12) ── Data Input (serial)
-├── D1 (GPIO5)  ── Warm Button Output
-├── D2 (GPIO4)  ── Cool Button Output
-├── D3 (GPIO0)  ── Jets Button Output
-└── D4 (GPIO2)  ── Light Button Output
+├── D1 (GPIO5)  ── Warm Button Output (active low)
+├── D2 (GPIO4)  ── Cool Button Output (active low)
+├── D3 (GPIO0)  ── Jets Button Output (active low)
+└── D4 (GPIO2)  ── Light Button Output (active low)
+```
+
+### Signal Processing Pipeline
+```
+Spa Controller (24-bit frames @ 10 kHz)
+    ↓ (2.4ms per frame)
+ISR: Clock Edge Detection
+    ↓ (1 bit shifted per clock)
+Bit Buffer (24-bit shift register)
+    ↓ (complete frame)
+Frame Validation (Checksum: p1[6,3,1,0], p4[0])
+    ↓ (discard if invalid)
+Stability Filter (3-frame threshold)
+    ↓ (eliminate single-frame noise)
+Display Decoding (7-segment → ASCII)
+    ↓ (temperature, status codes, mode text)
+State Update (VL260_DisplayState)
+    ↓ (heater hysteresis, set mode detection)
+Application API (WiFi, MQTT, Web Interface)
+    ↓
+Remote Interfaces
 ```
 
 ### Software Architecture
-```
-Hardware (Spa Controller)
-    ↓ (Clock + Data signals)
-ISR Handler (clockPinInterrupt)
-    ↓ (Ring buffer filled)
 Frame Decoder (decodeFrame)
     ↓ (7-seg lookup, mode detection)
 Application State (VL260_DisplayState)

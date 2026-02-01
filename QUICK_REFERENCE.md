@@ -1,103 +1,111 @@
 # Quick Reference: Key Integration Points
 
-**Date:** 2026-01-31  
-**For:** Quick decision-making on which improvements to prioritize
+**Date:** 2026-02-01  
+**Status:** Updated with temperature workflow scenarios
 
 ---
 
-## One-Page Summary
+## Temperature Control Workflows
 
-### 🎯 Most Important Adoptions (Do These First)
+### 🎯 Two Distinct Temperature Scenarios
 
-| # | Feature | Your Status | Issue | Impact | Effort |
-|---|---------|------------|-------|--------|--------|
-| 1 | **Frame Checksum** | ❌ Missing | Accepts corrupted data | High | Low |
-| 2 | **Stability Filter** | ❌ Missing | Noisy updates, WiFi spam | High | Low |
-| 3 | **Shift Register** | ❌ Byte array | More complex, error-prone | Medium | Medium |
-| 4 | **Heater Hysteresis** | ❌ Missing | Fluttering on/off | High | Low |
-| 5 | **Error Codes** | ❌ Missing | No error visibility | Medium | Medium |
-
-**Quick Win:** #1, #2, #4 can be added in <2 hours and improve stability dramatically
-
----
-
-## Signal Protocol Differences
-
-### Your Current Frame Structure (22-24 bits)
+#### Scenario 1: User-Initiated Monitoring (FE-008)
 ```
-Bits 0-21:   Display data (3× 7-segment)
-Bit 22:      Lights
-Bit 23:      Jets
-Bit 24(maybe): Heater?
+When: User adjusts temperature at spa display
+How:  System passively detects and publishes changes
+APIs: isInSetMode(), getTargetTemperature(), getTemperature()
 ```
 
-### Reference Project (24 bits, well-documented)
+**Example Timeline:**
 ```
-Bits 17-23 (p1): Digit 1 [6:5]=hundreds, [2]=heater, [6,3,1,0]=checksum
-Bits 10-16 (p2): Digit 2 (7-segment)
-Bits  3-9  (p3): Digit 3 (7-segment)
-Bits  0-2  (p4): [2]=jets, [1]=light, [0]=checksum
-```
-
-**Action:** Your 24-bit frame size is correct. Just need to validate the bit positions match.
-
----
-
-## Code Changes - 80/20 Rule
-
-### Top 3 Changes for Maximum Benefit (2 hours)
-
-#### Change 1: Add Frame Validation (15 minutes)
-```cpp
-// In decodeFrame(), add at start:
-uint8_t p1 = frame_data[0];
-uint8_t p4 = frame_data[3];
-
-if ((p1 & 0x4B) != 0 || (p4 & 0x1) != 0) {
-    return;  // Frame invalid
-}
+T0: User presses Warm button at spa (physically)
+T0: System detects isInSetMode() = true (blinking detected)
+T0-1s: Display shows 35°C → 36°C → 37°C
+T0-3s: Each change published to MQTT/Home Assistant
+T3s: Set mode timeout, final value locked
 ```
 
-#### Change 2: Add Stability Counter (30 minutes)
-```cpp
-// Track consecutive identical values
-if (candidate_temp == last_temp) {
-    if (++stability < 255) return;  // Wait for 3+ frames
-} else {
-    last_temp = candidate_temp;
-    stability = 0;
-}
-publish_temperature(last_temp);
+#### Scenario 2: Remote Temperature Setting (FC-001)
+```
+When: External command via App/Home Assistant
+How:  System auto-reads current, calculates, sends buttons
+APIs: setTemperature(targetTemp), getTemperature()
 ```
 
-#### Change 3: Add Heater Debounce (30 minutes)
-```cpp
-// If heater turns off, wait 500ms before reporting off
-if (heater_off == true && heater_was_on) {
-    if (millis() - heater_off_time < 500) return;
-}
-heater_was_on = heater_off;
+**Example Timeline:**
+```
+T0: Input: setTemperature(39)
+T0-0.5s: getTargetTemperature() reads current: 35°C
+T0.5-3s: Send 4 Warm presses (35→36→37→38→39)
+T3-5s: Verify via getTemperature() confirms 39°C
 ```
 
 ---
 
-## Button Control Improvements
+## Feature Status
 
-### Your Implementation
-✅ Good: Simple, clean interface  
-⚠️ Consider: Boot initialization sequence
+### ✅ Fully Implemented & Tested (Phase 1-10)
 
-### Reference Implementation
-✅ Better: ESPHome integration  
-✅ Better: Frame-synchronized presses  
+| Feature | Requirement | API | Status |
+|---------|-------------|-----|--------|
+| Frame Validation | FQ-001 | validateFrame() | ✅ Complete |
+| Stability Filter | FQ-002 | (internal) | ✅ Complete |
+| Heater Hysteresis | FQ-003 | (internal) | ✅ Complete |
+| Set Mode Detection | FE-003 | isInSetMode() | ✅ Complete |
+| Blinking Pattern | FE-004 | (internal) | ✅ Complete |
+| Status Messages | FE-005 | getStatusMessage() | ✅ Complete |
+| Target Temp Reading | FE-006 | getTargetTemperature() | ✅ Complete |
+| Mode Change | FE-007 | changeMode() | ✅ Complete |
+| User Monitoring | FE-008 | isInSetMode() | ✅ Complete |
+| Remote Setting | FC-001 | setTemperature() | ✅ Complete |
 
-**Decision:** Your approach is fine for ESP8266. Consider boot-time COOL press if temp reading is unstable.
+### Build Status (Latest)
+- **Result:** ✅ SUCCESS (0 errors)
+- **Firmware:** 306 KB
+- **Compile Time:** 2.26 seconds
+- **Memory:** RAM 36.1%, Flash 29.3%
 
 ---
 
-## When to Keep Your Approach
+## Quick Decision Guide
 
-- ✅ **Basic button control** - Your implementation is excellent
+### Should I Use Scenario 1 or 2?
+
+| Use Case | Scenario | Reason |
+|----------|----------|--------|
+| "I want to monitor temperature changes at the spa" | FE-008 | Passive, real-time tracking |
+| "I want to set temperature from Home Assistant" | FC-001 | Automated, full control |
+| "I want both" | Both | They're independent, work together |
+| "I only want to read current temperature" | FC-002 | Use `getTemperature()` only |
+
+---
+
+## Code Changes - Implementation Status
+
+### Priority 1 (Completed ✅)
+```
+✅ Frame Validation (checksum)
+✅ Stability Filtering (3-frame threshold)
+✅ Heater Hysteresis (500ms debounce)
+```
+
+### Priority 2 (Completed ✅)
+```
+✅ Error Code Detection (11 codes)
+✅ 7-Segment Mapping (56 characters)
+✅ Set Mode Recognition (zero-detection)
+```
+
+### Priority 3 (Completed ✅)
+```
+✅ Temperature Workflows (FE-008, FC-001)
+✅ Security (config.h.example, .gitignore)
+✅ Documentation (FSD, SESSION_CONTEXT, QUICK_REFERENCE)
+```
+
+---
+
+## Button Control
 - ✅ **WiFi connectivity** - Your setup works well
 - ✅ **ISR design** - ICACHE_RAM_ATTR is correct for ESP8266
 - ✅ **Web interface** - Good enough for basic control

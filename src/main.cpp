@@ -2,7 +2,7 @@
  *    
  *    Main board: Wemos D1 mini - esp8266
  *  
- *    SPA display controller for Balboa system GS510SZ
+ *    SPA display controller for Balboa system GS100
  *    
  */
 
