@@ -2,6 +2,8 @@
 #define BALBOA_VL260_INTERFACE_H
 
 #include <Arduino.h>
+#include <functional>
+#include <cmath>
 
 /* ================= Konfiguration ================= */
 
@@ -75,6 +77,33 @@ public:
     bool lightOn() const;
     bool heaterOn() const;
 
+    /* --- Change Detection Callbacks (Phase 12) --- */
+    typedef std::function<void(bool)> BinaryStateCallback;
+    typedef std::function<void(float)> TemperatureCallback;
+    typedef std::function<void(const String&)> StringCallback;
+
+    // Register callbacks for state changes
+    void onLightStateChanged(BinaryStateCallback callback);
+    void onJetsStateChanged(BinaryStateCallback callback);
+    void onHeaterStateChanged(BinaryStateCallback callback);
+    void onTemperatureChanged(TemperatureCallback callback);
+    void onStatusMessageChanged(StringCallback callback);
+    void onModeChanged(std::function<void(SpaMode)> callback);
+
+    /* --- MQTT Publishing Framework (Phase 12) --- */
+    // Enable/disable automatic MQTT publishing
+    void enableMQTT(const char* brokerIP, uint16_t port = 1883);
+    void disableMQTT();
+    bool isMQTTConnected() const;
+    
+    // Manual publish methods
+    void publishLightState();
+    void publishJetsState();
+    void publishHeaterState();
+    void publishTemperature();
+    void publishStatusMessage();
+    void publishAllStates();
+
     /* --- Steuerung --- */
     void pressWarm();
     void pressCool();
@@ -86,6 +115,30 @@ public:
     bool setSpaMode(SpaMode target);
 
 private:
+    /* Callbacks for state changes */
+    BinaryStateCallback lightChangedCallback = nullptr;
+    BinaryStateCallback jetsChangedCallback = nullptr;
+    BinaryStateCallback heaterChangedCallback = nullptr;
+    TemperatureCallback tempChangedCallback = nullptr;
+    StringCallback statusChangedCallback = nullptr;
+    std::function<void(SpaMode)> modeChangedCallback = nullptr;
+
+    /* MQTT Configuration */
+    bool mqttEnabled = false;
+    String mqttBroker = "";
+    uint16_t mqttPort = 1883;
+    String mqttTopicPrefix = "spa/";
+    
+    /* Last published states (for change detection) */
+    bool lastPublishedLight = false;
+    bool lastPublishedJets = false;
+    bool lastPublishedHeater = false;
+    float lastPublishedTemp = -999.0f;
+    String lastPublishedStatus = "";
+    SpaMode lastPublishedMode = MODE_UNKNOWN;
+    uint32_t lastMQTTPublishTime = 0;
+    static constexpr uint32_t MQTT_PUBLISH_INTERVAL_MS = 1000;  // Min interval between publishes
+
     /* Pins */
     uint8_t clkPin;
     uint8_t dataPin;
@@ -142,6 +195,13 @@ private:
     // Mode change tracking (Warm then Light sequence)
     bool modeChangeWarmPressed = false;
     uint32_t modeChangeStartTime = 0;
+    
+    /* Internal helper methods for change detection */
+    void checkAndPublishChanges();
+    void invokeCallback(BinaryStateCallback& cb, bool newValue);
+    void invokeCallback(TemperatureCallback& cb, float newValue);
+    void invokeCallback(StringCallback& cb, const String& newValue);
+    void publishToMQTT(const String& topic, const String& value);
 };
 
 #endif

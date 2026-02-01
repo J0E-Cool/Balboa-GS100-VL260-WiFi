@@ -572,3 +572,166 @@ bool BalboaVL260_Interface::isInSetMode() const {
 bool BalboaVL260_Interface::jetsOn() const { return state.jets; }
 bool BalboaVL260_Interface::lightOn() const { return state.light; }
 bool BalboaVL260_Interface::heaterOn() const { return state.heater; }
+
+/* ============ Change Detection Callbacks ============ */
+
+void BalboaVL260_Interface::onLightStateChanged(BinaryStateCallback callback) {
+    lightChangedCallback = callback;
+}
+
+void BalboaVL260_Interface::onJetsStateChanged(BinaryStateCallback callback) {
+    jetsChangedCallback = callback;
+}
+
+void BalboaVL260_Interface::onHeaterStateChanged(BinaryStateCallback callback) {
+    heaterChangedCallback = callback;
+}
+
+void BalboaVL260_Interface::onTemperatureChanged(TemperatureCallback callback) {
+    tempChangedCallback = callback;
+}
+
+void BalboaVL260_Interface::onStatusMessageChanged(StringCallback callback) {
+    statusChangedCallback = callback;
+}
+
+void BalboaVL260_Interface::onModeChanged(std::function<void(SpaMode)> callback) {
+    modeChangedCallback = callback;
+}
+
+void BalboaVL260_Interface::invokeCallback(BinaryStateCallback& cb, bool newValue) {
+    if (cb) {
+        cb(newValue);
+    }
+}
+
+void BalboaVL260_Interface::invokeCallback(TemperatureCallback& cb, float newValue) {
+    if (cb) {
+        cb(newValue);
+    }
+}
+
+void BalboaVL260_Interface::invokeCallback(StringCallback& cb, const String& newValue) {
+    if (cb) {
+        cb(newValue);
+    }
+}
+
+void BalboaVL260_Interface::checkAndPublishChanges() {
+    uint32_t now = millis();
+    
+    // Only publish if minimum interval has passed
+    if (now - lastMQTTPublishTime < MQTT_PUBLISH_INTERVAL_MS) {
+        return;
+    }
+
+    // Check light state change
+    if (state.light != lastPublishedLight) {
+        invokeCallback(lightChangedCallback, state.light);
+        if (mqttEnabled) publishLightState();
+        lastPublishedLight = state.light;
+    }
+
+    // Check jets state change
+    if (state.jets != lastPublishedJets) {
+        invokeCallback(jetsChangedCallback, state.jets);
+        if (mqttEnabled) publishJetsState();
+        lastPublishedJets = state.jets;
+    }
+
+    // Check heater state change
+    if (state.heater != lastPublishedHeater) {
+        invokeCallback(heaterChangedCallback, state.heater);
+        if (mqttEnabled) publishHeaterState();
+        lastPublishedHeater = state.heater;
+    }
+
+    // Check temperature change
+    if (abs(state.lastTemperature - lastPublishedTemp) > 0.1f) {
+        invokeCallback(tempChangedCallback, state.lastTemperature);
+        if (mqttEnabled) publishTemperature();
+        lastPublishedTemp = state.lastTemperature;
+    }
+
+    // Check status message change
+    if (state.statusMessage != lastPublishedStatus) {
+        invokeCallback(statusChangedCallback, state.statusMessage);
+        if (mqttEnabled) publishStatusMessage();
+        lastPublishedStatus = state.statusMessage;
+    }
+
+    // Check mode change
+    if (state.spaMode != lastPublishedMode) {
+        invokeCallback(modeChangedCallback, state.spaMode);
+        lastPublishedMode = state.spaMode;
+    }
+
+    lastMQTTPublishTime = now;
+}
+
+/* ============ MQTT Publishing Framework ============ */
+
+void BalboaVL260_Interface::enableMQTT(const char* brokerIP, uint16_t port) {
+    mqttEnabled = true;
+    mqttBroker = brokerIP;
+    mqttPort = port;
+    if (debugEnabled) {
+        Serial.println("[MQTT] Enabled - Broker: " + String(brokerIP) + ":" + String(port));
+    }
+}
+
+void BalboaVL260_Interface::disableMQTT() {
+    mqttEnabled = false;
+    if (debugEnabled) {
+        Serial.println("[MQTT] Disabled");
+    }
+}
+
+bool BalboaVL260_Interface::isMQTTConnected() const {
+    // TODO: Implement actual MQTT client connection check
+    // For now, return enabled state as placeholder
+    return mqttEnabled;
+}
+
+void BalboaVL260_Interface::publishToMQTT(const String& topic, const String& value) {
+    if (!mqttEnabled || mqttBroker.isEmpty()) {
+        if (debugEnabled) {
+            Serial.println("[MQTT] Publish skipped - not configured");
+        }
+        return;
+    }
+
+    // TODO: Implement actual MQTT client publish
+    // This is a placeholder that logs the publish intent
+    if (debugEnabled) {
+        Serial.println("[MQTT] Would publish: " + mqttTopicPrefix + topic + " = " + value);
+    }
+}
+
+void BalboaVL260_Interface::publishLightState() {
+    publishToMQTT("light", state.light ? "on" : "off");
+}
+
+void BalboaVL260_Interface::publishJetsState() {
+    publishToMQTT("jets", state.jets ? "on" : "off");
+}
+
+void BalboaVL260_Interface::publishHeaterState() {
+    publishToMQTT("heater", state.heater ? "on" : "off");
+}
+
+void BalboaVL260_Interface::publishTemperature() {
+    publishToMQTT("temperature", String(state.lastTemperature));
+}
+
+void BalboaVL260_Interface::publishStatusMessage() {
+    publishToMQTT("status", state.statusMessage);
+}
+
+void BalboaVL260_Interface::publishAllStates() {
+    publishLightState();
+    publishJetsState();
+    publishHeaterState();
+    publishTemperature();
+    publishStatusMessage();
+}

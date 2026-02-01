@@ -78,6 +78,220 @@ String getSystemInfo()                 // Software version
 String getHeaterConfig()               // "240V" or "120V"
 ```
 
+### Change Detection Callbacks (Phase 12)
+```cpp
+// Register callbacks that fire when state changes
+void onLightStateChanged(std::function<void(bool)> callback);
+void onJetsStateChanged(std::function<void(bool)> callback);
+void onHeaterStateChanged(std::function<void(bool)> callback);
+void onTemperatureChanged(std::function<void(float)> callback);
+void onStatusMessageChanged(std::function<void(const String&)> callback);
+void onModeChanged(std::function<void(SpaMode)> callback);
+
+// Example usage:
+BalboaVL260_Interface spa(CLK, DATA, BTN_WARM, BTN_COOL, BTN_LIGHT, BTN_JETS);
+spa.onLightStateChanged([](bool isOn) {
+    Serial.println(isOn ? "Light turned ON" : "Light turned OFF");
+});
+```
+
+### MQTT Publishing Framework (Phase 12)
+```cpp
+// Enable automatic MQTT publishing on state changes
+void enableMQTT(const char* brokerIP, uint16_t port = 1883);
+void disableMQTT();
+bool isMQTTConnected() const;
+
+// Manual publish for specific states
+void publishLightState();
+void publishJetsState();
+void publishHeaterState();
+void publishTemperature();
+void publishStatusMessage();
+void publishAllStates();  // Publish everything at once
+
+// Example usage:
+spa.enableMQTT("192.168.1.100", 1883);
+spa.publishAllStates();  // spa/light, spa/jets, spa/heater, spa/temperature, spa/status
+```
+
+---
+
+## 🧪 Testing Guide
+
+### Option 1: Virtual Testing on Linux
+
+Run unit tests locally without hardware:
+
+```bash
+cd test/
+g++ -std=c++11 -o test_runner test_runner.cpp test_frames.cpp test_balboa_interface.cpp
+./test_runner
+```
+
+**Test Coverage:**
+- ✅ Frame validation and checksum verification
+- ✅ Temperature decoding from 7-segment patterns
+- ✅ Set mode detection (0x00 blank frames)
+- ✅ Binary sensor state tracking (Light, Jets, Heater)
+- ✅ Error code recognition (HH, OH, SA, etc.)
+- ✅ Boot sequence detection
+- ✅ Stability filtering (3-frame threshold)
+
+**Output Example:**
+```
+============================================================
+Running 10 tests...
+============================================================
+
+✓ frame_checksum_validation                 (2ms)
+✓ temperature_decoding                      (1ms)
+✓ set_mode_detection                        (1ms)
+✓ binary_sensor_states                      (1ms)
+✓ error_code_detection                      (2ms)
+✓ heater_state_changes                      (1ms)
+✓ boot_sequence_detection                   (1ms)
+✓ frame_decoder_helpers                     (1ms)
+✓ all_scenarios_valid                       (3ms)
+✓ stability_filtering                       (1ms)
+
+============================================================
+Passed: 10
+Failed: 0
+Total:  10
+Time:   16ms
+============================================================
+
+SUCCESS - All tests passed!
+```
+
+---
+
+### Option 2: On-Device Testing via Serial
+
+Upload firmware with test mode enabled (no hardware needed):
+
+```cpp
+#include "Balboa_TestMode.h"
+
+BalboaTestMode testMode;
+
+void setup() {
+    testMode.begin(115200);
+    
+    // Optional: inject frame immediately
+    testMode.injectFrame(0x2F3704);  // 79°F with Light ON
+}
+
+void loop() {
+    testMode.loop();
+}
+```
+
+**Serial Commands:**
+
+```
+FRAME:0x2F3704        - Inject single frame (79°F, Light ON)
+SCENARIO:1            - Run scenario (1-6)
+SEQUENCE:0x2F3704,0x2D3704,0x2F3704  - Run frame sequence
+STOP                  - Stop current sequence
+STATUS                - Show test status
+INFO                  - Show last frame details
+HELP                  - Show help
+```
+
+**Example Session:**
+```
+> FRAME:0x2F3704
+[#1] Injected frame 0x2f3704
+
+> SCENARIO:2
+[TEST] Running scenario 2: Temperature Adjustment (79→75°F)
+[TEST] Starting sequence with 12 frames
+
+> STOP
+[TEST] Sequence stopped
+
+> STATUS
+Status:
+  Frames injected: 13
+  Last frame: 0x2f3704
+  Sequence running: NO
+```
+
+---
+
+### Option 3: Web Dashboard
+
+Test via browser interface (no hardware needed):
+
+```cpp
+#include "Balboa_WebDashboard.h"
+
+BalboaWebDashboard dashboard;
+
+void setup() {
+    Serial.begin(115200);
+    
+    // Connect to WiFi first
+    WiFi.begin("SSID", "PASSWORD");
+    while (WiFi.status() != WL_CONNECTED) delay(100);
+    
+    dashboard.begin();  // Starts web server on port 80
+    Serial.println("Dashboard: http://" + WiFi.localIP().toString());
+}
+
+void loop() {
+    dashboard.loop();
+}
+```
+
+**Features:**
+- 🎨 Real-time status display
+- 🧩 Frame injection interface (hex input)
+- 🔄 6 predefined test scenarios
+- 📊 Live binary sensor monitoring
+- 📜 Injection history
+- 📱 Mobile responsive
+
+**Access:** Open browser to `http://192.168.x.x` (your ESP8266 IP)
+
+---
+
+## 📊 Test Scenarios
+
+All three testing methods use the same 6 realistic spa operation scenarios:
+
+| # | Scenario | Frames | Duration | Description |
+|---|----------|--------|----------|-------------|
+| 1 | **Normal Operation** | 3 | 1.5s | Stable 79°F, Light ON, all systems normal |
+| 2 | **Temperature Adjustment** | 12 | 6s | User presses COOL: 79°F → 75°F (set mode detected) |
+| 3 | **Heater Activation** | 9 | 4.5s | System reaches target, heater cycles on/off |
+| 4 | **Error Code** | 5 | 2.5s | HH (High Heat) error triggered and cleared |
+| 5 | **Lights & Jets Toggle** | 7 | 3.5s | Light and Jets button presses detected |
+| 6 | **Boot Sequence** | 4 | 2s | System startup from blank display to ready |
+
+---
+
+## 🔧 Test Frames Reference
+
+Frame format: `0xPPPPPP` where each pair of hex digits represents bit patterns:
+
+```
+Frame: 0x2F3704
+  ├─ P1 (0x2F): Temperature info + Heater bit
+  ├─ P2 (0x37): Tens digit (7-segment)
+  ├─ P3 (0x04): Ones digit (7-segment)
+  └─ P4 (0x??): Heater, Jets, Light, Checksum bits
+
+Common test frames:
+0x2F3704 → 79°F, Light ON, Heater OFF
+0x2D3704 → 75°F, Light ON, Heater OFF
+0x2F3F04 → 79°F, Light ON, Heater ON
+0x000000 → Blank (Set Mode entry)
+0x1F7F5C → Error "HH" (High Heat)
+```
+
 ---
 
 ## 🔌 Hardware Setup
@@ -117,6 +331,7 @@ Wemos D1 Mini (ESP8266)
 | **QUICK_REFERENCE.md** | Quick guide | Feature matrix, API reference, use cases |
 | **IMPLEMENTATION_GUIDE.md** | API documentation | Class methods, parameters, return types |
 | **IMPLEMENTATION_STEPS.md** | Implementation roadmap | Phase 12 tasks, testing checklist |
+| **TESTING_FRAMEWORK.md** | Testing guide | Virtual + On-device + Web testing |
 
 ---
 
@@ -157,4 +372,30 @@ Wemos D1 Mini (ESP8266)
 
 **Original Project:** Balboa-GS100 (J0E-Cool)  
 **Reference Implementation:** VL260 topside (kgstorm)  
-**Current Development:** Feature enhancement and WiFi integration  
+**Current Development:** Feature enhancement and WiFi integration
+
+---
+
+## 🔗 Reference Implementations
+
+Similar open-source Balboa spa control projects for research and integration patterns:
+
+### Balboa GS510SZ (Magnus Per)
+- **Repository:** https://github.com/MagnusPer/Balboa-GS510SZ
+- **Focus:** GS510SZ controller with topside panel control
+- **Relevant:** Button-press timing, frame validation patterns
+- **Integration:** MQTT, sensor decoding strategies
+
+### Balboa Worldwide App (Chris Cutrer)
+- **Repository:** https://github.com/ccutrer/balboa_worldwide_app
+- **Focus:** Cross-platform Balboa controller support (BP Series, GL2000, etc.)
+- **Relevant:** Protocol reverse engineering, feature detection
+- **Integration:** Web API layer, multi-brand controller abstraction
+
+### kgstorm VL260 Implementation (ESPHome)
+- **Repository:** https://github.com/kgstorm/Balboa-GS100-with-VL260-topside
+- **Focus:** ESP32 implementation with ESPHome framework
+- **Relevant:** ISR optimization, stability filtering (3-frame threshold)
+- **Integration:** Home Assistant binary sensors, MQTT auto-discovery
+
+These projects provide valuable reference implementations for signal protocol verification, frame validation strategies, and MQTT publishing patterns used in this system.
