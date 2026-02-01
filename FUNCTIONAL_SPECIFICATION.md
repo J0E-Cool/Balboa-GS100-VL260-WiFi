@@ -16,7 +16,101 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 
 ## 2. Functional Requirements
 
-### 2.1 Data Acquisition
+### 2.0 Operating Principles - Dual Control Paradigm
+
+#### Overview
+This system supports **two independent operating paradigms** that apply to all controllable spa functions (temperature, light, jets, mode, heater). These paradigms can be used simultaneously and independently.
+
+#### Principle 1: Passive Monitoring Mode (User Initiates at Spa Panel)
+**Scenario:** Spa user adjusts settings directly on the physical spa controller panel.
+
+**System Behavior:**
+1. User presses button(s) on spa controller (e.g., Warm, Light, Jets)
+2. System detects changes via display signal analysis
+3. System tracks state transitions in real-time
+4. System publishes updates to remote interfaces:
+   - MQTT (Home Assistant, automation platforms)
+   - HTTP REST API (web dashboard)
+   - JSON state snapshots (every frame update)
+5. Remote users/systems receive live updates of spa status
+
+**Characteristics:**
+- ✅ Zero latency on state detection (every 2.4ms per frame)
+- ✅ Real-time synchronization across all connected devices
+- ✅ No network dependency for physical spa operation
+- ⚠️ User must interact with physical panel (requires spa location access)
+- **Applies To:** All features - Temperature, Light, Jets, Mode, Heater, etc.
+
+**Example Timeline:**
+```
+T0: User presses Warm button at spa panel
+T0: System detects change via display blinking pattern
+T0-100ms: getTargetTemperature() returns updated value
+T0-100ms: MQTT message published: {"target_temp": 36}
+T0-100ms: REST API endpoint /api/spa returns updated JSON
+T0-100ms: Remote user sees temperature increased in Home Assistant
+```
+
+---
+
+#### Principle 2: Remote Control Mode (Remote System Initiates)
+**Scenario:** Remote user/automation sends command via Home Assistant, HTTP API, or other interface.
+
+**System Behavior:**
+1. Remote command received (e.g., `setTemperature(39)`, `pressLight()`, `pressJets()`)
+2. System validates command (range check, state validation, timing constraints)
+3. System auto-reads current state if needed (e.g., current temperature before calculating presses)
+4. System executes command by simulating button presses on physical panel
+5. System monitors display for confirmation of change
+6. System returns success/failure and new state to remote caller
+
+**Characteristics:**
+- ✅ Full remote control without physical panel access
+- ✅ Automation integration (Home Assistant scenes, automations)
+- ✅ Time-scheduled operations (turn off light at 11 PM)
+- ✅ Multi-action sequences (set temp to 38°C, enable jets, turn on light)
+- ⚠️ Network dependency (WiFi must be available)
+- ⚠️ Execution time depends on button press sequence (~500ms-3s typical)
+- **Applies To:** All features - Temperature, Light, Jets, Mode, etc.
+
+**Example Timeline:**
+```
+T0: Remote command: POST /api/spa/light/toggle
+T0-50ms: System processes request, current state: off
+T0-100ms: System executes: pressLight()
+T0-120ms: GPIO held low for button press (120ms)
+T0-240ms: Button press released, system monitoring display
+T0-300ms: Display updated, lightOn() now returns true
+T0-350ms: HTTP response returned: {"light": true, "status": "success"}
+T0-350ms: MQTT published: {"light": true}
+T0-350ms: Home Assistant updated via MQTT
+```
+
+---
+
+#### Feature Matrix: Which Paradigm Applies?
+
+| Feature | Passive Monitoring | Remote Control | Notes |
+|---------|-------------------|-----------------|-------|
+| Temperature | ✅ FE-008 | ✅ FC-001 | Both fully supported |
+| Light | ✅ FE-009 | ✅ FB-006 | New, independent |
+| Jets Pump | ✅ FE-010 | ✅ FB-007 | New, independent |
+| Mode Cycling | ✅ FE-011 | ✅ FB-004 | Both fully supported |
+| Heater | ✅ FE-012 | TBD | Status only currently |
+| Error Codes | ✅ FE-005 | N/A | Read-only, no control |
+| Current Temp | ✅ FC-002 | N/A | Read-only, no control |
+
+---
+
+#### Synchronization & Consistency
+- **State Coherence:** System maintains single source of truth for all spa parameters
+- **Conflict Resolution:** If user at panel and remote both press buttons: Last-write-wins (display shows final state, system publishes latest)
+- **Update Frequency:** All changes detected and published within 1 frame cycle (~2.4ms) for passive mode, or within timeout for remote mode
+- **Offline Handling:** If WiFi unavailable, remote commands queued (up to 10 pending); physical panel continues normal operation
+
+---
+
+### 2.2 Data Acquisition
 
 #### Requirement FA-001: Display Signal Monitoring
 - **Description:** System SHALL continuously monitor the display clock and data signals from the spa controller
@@ -50,12 +144,12 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 
 ---
 
-### 2.2 Spa Mode Detection
+### 2.3 Spa Mode Detection
 
 #### Requirement FM-001: Mode Recognition
 - **Description:** System SHALL automatically detect current spa operating mode from display text
 - **Supported Modes:**
-  - **ECO:** Low-power mode (display: "Eco")
+  - **ECO:** Low-power mode (display: "Ec")
   - **STANDARD:** Normal operation (display: "St")
   - **SLEEP:** Standby/sleep mode (display: "Sl")
   - **UNKNOWN:** Display text not recognized as mode
@@ -64,7 +158,7 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 
 ---
 
-### 2.3 Temperature Control
+### 2.4 Temperature Control
 
 #### Requirement FC-001: Remote Temperature Setting
 - **Description:** System SHALL support setting spa temperature via remote API/interface (Home Assistant, App, etc.)
@@ -112,7 +206,7 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 
 ---
 
-### 2.4 Remote Button Control
+### 2.5 Remote Button Control
 
 #### Requirement FB-001: Button Press Simulation
 - **Description:** System SHALL simulate physical button presses on the spa controller
@@ -124,22 +218,84 @@ This document defines the functional requirements for a WiFi-enabled remote cont
 - **Method:** GPIO pin held LOW for ~120ms, then returned to INPUT
 - **Debounce:** Hardware handles (spa controller side)
 
-#### Requirement FB-002: Mode Cycling
+#### Requirement FB-006: Remote Light Control
+- **Description:** System SHALL provide remote control for spa illumination (Scenario 2: Remote Control Paradigm)
+- **Control:** Toggle on/off via "Light" button press
+- **Behavior:**
+  - **Initial State:** Light status read from Bit 22 (display frame)
+  - **Toggle Operation:** Each button press toggles light state (on ↔ off)
+  - **Auto-Timeout:** Light automatically turns off after 4 hours if left on
+  - **Safety:** If timeout occurs, next button press re-enables
+- **API:**
+  - `bool lightOn()` - Query current light status
+  - `void pressLight()` - Simulate button press (toggle light)
+- **Status Polling:**
+  - Light state updated every frame cycle (~2.4ms)
+  - Stable value confirmed after 3 consecutive identical frames
+- **Example:**
+  ```
+  Initial: lightOn() → false (off)
+  Action:  pressLight()
+  Result:  lightOn() → true (on)
+  Action:  pressLight()
+  Result:  lightOn() → false (off)
+  Action:  (wait 4 hours)
+  Result:  lightOn() → false (auto-timeout, system detects)
+  ```
+
+#### Requirement FB-007: Remote Jets Pump Control
+- **Description:** System SHALL provide remote control for spa circulation pump with speed regulation (Scenario 2: Remote Control Paradigm)
+- **Control:** Press "Jets" button to cycle through pump states
+- **Pump States:**
+  - **Off:** Pump not running, all circulation stopped
+  - **Low Speed:** Pump running at low speed for heating and filtration (automatic during certain cycles)
+  - **High Speed:** Pump running at high speed for water circulation and massage
+- **Behavior:**
+  - **State Cycling:** Each press cycles through available speeds (Off → Low → High → Off)
+  - **Low Speed Auto:** May run automatically during heating/filtration cycles; cannot be deactivated from panel during these times, but high speed still available
+  - **Auto-Timeout:** Pump automatically turns off after preset duration (up to 2 hours for low speed, less for high speed depending on spa configuration)
+  - **Multi-Press Caution:** If button presses occur too quickly in succession, some may not register (minimum 500ms between presses recommended)
+- **API:**
+  - `bool jetsOn()` - Query if pump is currently running (any speed)
+  - `void pressJets()` - Simulate button press (cycle pump state)
+- **Status Polling:**
+  - Pump state updated every frame cycle (~2.4ms)
+  - Stable value confirmed after 3 consecutive identical frames
+  - Current limitation: Display only shows on/off state, not specific speed
+- **Limitations:**
+  - **Speed Detection:** Current system cannot distinguish between low and high speed from display (only detects running/stopped)
+  - **Auto-Run Detection:** Cannot determine if low-speed auto-run is active vs. user-initiated
+  - **Timeout Tracking:** Preset timeout duration not accessible (spa controller hardware maintains this)
+- **Example:**
+  ```
+  Initial: jetsOn() → false (off)
+  Action:  pressJets()
+  Result:  jetsOn() → true (pump running, speed unknown)
+  Action:  pressJets() [after 500ms+]
+  Result:  jetsOn() → true (pump still running at different speed)
+  Action:  pressJets() [after 500ms+]
+  Result:  jetsOn() → false (pump off)
+  Action:  (wait up to 2 hours)
+  Result:  jetsOn() → false (auto-timeout occurred)
+  ```
+
+#### Requirement FB-004: Mode Cycling
 - **Description:** System SHALL support changing spa operating mode
 - **Method:** Sequential button presses (Cool, then Light)
 - **Sequence:** 150ms Cool press → 300ms delay → Light press
 - **Cycles:** Automatic mode rotation (ECO → STANDARD → SLEEP → ECO)
 - **Verification:** Confirm mode change via status polling
 
-#### Requirement FB-003: Button Timing
+#### Requirement FB-005: Button Timing
 - **Description:** System SHALL respect timing constraints for button presses
 - **Default Duration:** 120ms per button press
-- **Inter-press Delay:** Configurable (500ms for temperature changes)
+- **Inter-press Delay:** Configurable (500ms for temperature changes, 500ms minimum for Jets)
 - **Mode Change Delay:** 1200ms between mode cycle attempts
+- **Safety Note:** Rapid button sequences may not register; minimum 500ms between presses recommended
 
 ---
 
-### 2.5 State Management
+### 2.6 State Management
 
 #### Requirement FS-001: State Persistence
 - **Description:** System SHALL maintain current state of all monitored parameters
@@ -248,9 +404,120 @@ This document defines the functional requirements for a WiFi-enabled remote cont
   T3.3s: isInSetMode() → false, final temperature locked at 38°C
   ```
 
+#### Requirement FE-009: User-Initiated Light State Monitoring
+- **Description:** System SHALL monitor and track when spa user toggles light state at the spa display
+- **Applies To:** Scenario 1 - Passive Monitoring Paradigm (see Section 2.0)
+- **Detection Trigger:**
+  1. User presses LIGHT button on physical spa controller remote
+  2. System detects state change via display frame Bit 22
+  3. Light state toggles: on → off or off → on
+- **System Actions (Passive Monitoring):**
+  1. **Detect Light Toggle:**
+     - Monitor Bit 22 for state changes (0x00 = off, 0x01 = on)
+     - Update `state.light` when stable (3-frame confirmation)
+  2. **Track State:**
+     - Store timestamp of last state change
+     - Detect auto-timeout (no change for 4 hours = assumed off)
+  3. **Publish Updates:**
+     - MQTT: `spa/light: {state: true, timestamp: "2026-02-01T14:30:00Z"}`
+     - REST API: GET `/api/spa/status` returns current light state
+     - Trigger Home Assistant automations (if configured)
+- **API Reference:**
+  - `bool lightOn()` - Query current light state
+- **Data Availability:**
+  - Real-time: Updated every ~2.4ms (per frame cycle)
+  - Stable value: After 3 consecutive identical frames (~7.2ms)
+  - Published: Immediately available via API/MQTT when change detected
+
+#### Requirement FE-010: User-Initiated Jets Pump State Monitoring
+- **Description:** System SHALL monitor and track when spa user controls pump speed at the spa display
+- **Applies To:** Scenario 1 - Passive Monitoring Paradigm (see Section 2.0)
+- **Detection Trigger:**
+  1. User presses JETS button on physical spa controller remote
+  2. System detects state change via display frame Bit 21
+  3. Pump state cycles: off → low speed → high speed → off (or variation per model)
+- **System Actions (Passive Monitoring):**
+  1. **Detect Pump State Change:**
+     - Monitor Bit 21 for state transitions
+     - Update `state.jets` when stable (3-frame confirmation)
+     - Note: Can only detect on/off, not specific speed (hardware limitation)
+  2. **Track State:**
+     - Store timestamp of last state change
+     - Detect auto-timeout (no change for 2 hours or less = assumed off)
+     - Identify if auto-low-speed cycle (heating/filtration) vs. user-initiated
+  3. **Publish Updates:**
+     - MQTT: `spa/jets: {running: true, timestamp: "2026-02-01T14:30:00Z", speed: "unknown"}`
+     - REST API: GET `/api/spa/status` returns current jets state
+     - Trigger Home Assistant automations (if configured)
+- **Limitations:**
+  - Cannot distinguish between low and high speed (both report as "running")
+  - Cannot determine if low-speed auto-run is active vs. user-initiated
+  - Timeout duration not accessible (spa controller hardware maintains)
+- **API Reference:**
+  - `bool jetsOn()` - Query if pump is running (any speed)
+- **Data Availability:**
+  - Real-time: Updated every ~2.4ms (per frame cycle)
+  - Stable value: After 3 consecutive identical frames (~7.2ms)
+  - Published: Immediately available via API/MQTT when change detected
+
+#### Requirement FE-011: User-Initiated Mode Change Monitoring
+- **Description:** System SHALL monitor and track when spa user changes operating mode at the spa display
+- **Applies To:** Scenario 1 - Passive Monitoring Paradigm (see Section 2.0)
+- **Detection Trigger:**
+  1. User presses Warm + Light buttons on physical spa controller remote
+  2. System detects mode code in display (Eco, St, Sl)
+  3. Display shows new mode text (one of: ECO, STANDARD, SLEEP)
+- **System Actions (Passive Monitoring):**
+  1. **Detect Mode Change:**
+     - Monitor display text for mode patterns
+     - Update `state.mode` when detected
+     - Record timestamp of mode change
+  2. **Track Sequence:**
+     - Store mode transition history
+     - Identify if manual change or scheduled transition
+  3. **Publish Updates:**
+     - MQTT: `spa/mode: {current: "STANDARD", previous: "ECO", timestamp: "2026-02-01T14:30:00Z"}`
+     - REST API: GET `/api/spa/status` returns current mode
+     - Trigger Home Assistant automations based on mode (e.g., "if mode == SLEEP, lower expected temp")
+- **API Reference:**
+  - `SpaMode getSpaMode()` - Query current operating mode
+- **Data Availability:**
+  - Real-time: Updated every ~2.4ms (per frame cycle)
+  - Published: Immediately when mode change detected via MQTT/API
+
+#### Requirement FE-012: Heater Status Monitoring
+- **Description:** System SHALL monitor and track heater element activation state at the spa display
+- **Applies To:** Scenario 1 - Passive Monitoring Paradigm (see Section 2.0) - Status only (no remote control)
+- **Detection Trigger:**
+  1. System monitors Bit 23 (heater control bit) from display frame
+  2. Detects transitions: off → on or on → off
+- **System Actions (Passive Monitoring):**
+  1. **Detect Heater State:**
+     - Monitor Bit 23 for state changes
+     - Apply hysteresis: OFF requires 500ms continuous off before reporting
+     - ON is immediate (responsive)
+  2. **Track State:**
+     - Store heater on/off timeline
+     - Calculate heating duration
+     - Detect over-temperature conditions (combined with temperature reading)
+  3. **Publish Updates:**
+     - MQTT: `spa/heater: {active: true, on_duration_ms: 45000, timestamp: "2026-02-01T14:30:00Z"}`
+     - REST API: GET `/api/spa/status` includes heater state
+     - Alert if combined temp + heater indicates overheat condition
+- **Limitations:**
+  - Status-only, no remote control available (safety constraint)
+  - Can only detect on/off, not specific heating mode (high/low)
+  - No direct temperature sensor reading (only spa display inference)
+- **API Reference:**
+  - `bool heaterOn()` - Query if heater is currently active
+- **Data Availability:**
+  - Real-time: Updated every ~2.4ms (per frame cycle)
+  - Stable value: After 3 consecutive identical frames (~7.2ms)
+  - Published: Every state change immediately via MQTT/API
+
 ---
 
-## 2.6 Signal Quality & Noise Resilience
+## 2.7 Signal Quality & Noise Resilience
 
 #### Requirement FQ-001: Frame Validation
 - **Description:** System SHALL validate frame integrity before processing
