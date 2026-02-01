@@ -1,0 +1,62 @@
+{
+  "timestamp": "2026-02-01T16:46:10.496213",
+  "total_tests": 11,
+  "passed": 9,
+  "failed": 2,
+  "success_rate": 81.81818181818181,
+  "test_results": [
+    {
+      "test": "HELP",
+      "passed": true
+    },
+    {
+      "test": "STATUS",
+      "passed": false
+    },
+    {
+      "test": "FRAME:0x2F3704",
+      "passed": true,
+      "description": "79\u00b0C with Light ON"
+    },
+    {
+      "test": "FRAME:0x2D3704",
+      "passed": true,
+      "description": "77\u00b0C with Light ON"
+    },
+    {
+      "test": "FRAME:0x3D3704",
+      "passed": true,
+      "description": "93\u00b0C with Light ON"
+    },
+    {
+      "test": "SCENARIO:1",
+      "passed": true,
+      "output_lines": 11
+    },
+    {
+      "test": "SCENARIO:2",
+      "passed": true,
+      "output_lines": 17
+    },
+    {
+      "test": "SCENARIO:3",
+      "passed": true,
+      "output_lines": 17
+    },
+    {
+      "test": "SCENARIO:4",
+      "passed": true,
+      "output_lines": 18
+    },
+    {
+      "test": "SCENARIO:5",
+      "passed": true,
+      "output_lines": 17
+    },
+    {
+      "test": "SCENARIO:6",
+      "passed": false,
+      "output_lines": 18
+    }
+  ]
+}

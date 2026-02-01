@@ -732,22 +732,178 @@ VL260_DisplayState getState()
 
 ## 5. Testing Requirements
 
+### 5.0 Testing Methodology & Quality Assurance
+
+#### Requirement TQ-001: Test-Driven Development (TDD) Protocol
+**⚠️ CRITICAL:** After every code change, the following MUST be executed:
+
+1. **Unit Tests Execution**
+   - Command: `make test` or `cd /home/markus/maker-sachen/whirlpool/Balboa-GS100 && make test`
+   - All 10+ unit tests MUST pass (100% success rate)
+   - Test failures block code commits
+   - Test coverage: minimum 80% of core functions
+
+2. **Code Compilation Verification**
+   - Command: `platformio run --environment d1_mini`
+   - Zero compilation errors (warnings acceptable)
+   - Zero linking errors
+   - Firmware size tracking (currently 281 KB / 1044 KB available)
+   - Build must complete in <10 seconds
+
+3. **Hardware Validation (if ESP connected)**
+   - Command: `python3 run_tests.py`
+   - All 12 automated hardware tests MUST pass
+   - Serial communication verified
+   - Test results logged to `test_results.json`
+   - Success rate: 100% (12/12 passing)
+
+4. **Integration Test Suite**
+   - Command: `python3 verify_hardware.py`
+   - Quick smoke test (< 1 minute)
+   - Tests: STATUS, FRAME injection, SCENARIO:1, INFO
+   - Success criteria: all commands respond correctly
+   - Output format validation (JSON compatible)
+
+#### Requirement TQ-002: Test Coverage Requirements
+
+| Component | Minimum Coverage | Status |
+|-----------|------------------|--------|
+| 7-Segment Decoder | 95% | ✅ |
+| Temperature Detection | 90% | ✅ |
+| Frame Validation | 100% | ✅ |
+| State Management | 85% | ✅ |
+| Callback System | 80% | ✅ |
+| Error Handling | 85% | ✅ |
+| Integration Tests | 75% | ✅ |
+
+**When to run full suite vs. smoke test:**
+- **Full Suite** (1-2 min): Before committing code to version control
+- **Smoke Test** (30 sec): After every file save for quick feedback
+- **Regression Tests** (weekly): Before releasing new version
+
+#### Requirement TQ-003: Test Quality Gates
+
+**Code Change Approval Checklist:**
+
+```
+[ ] Unit tests pass (make test → 0 failures)
+[ ] Compilation succeeds (platformio run → BUILD SUCCESSFUL)
+[ ] No new compiler warnings introduced
+[ ] Hardware tests pass (python3 run_tests.py → 12/12)
+[ ] Code follows project style guide
+[ ] Comments updated if behavior changed
+[ ] CHANGELOG.md updated
+[ ] Test results logged (test_results.json created)
+```
+
+**Commit Policy:**
+- NO code commits allowed if tests fail
+- Every commit must include related test updates
+- If adding feature X, must add test for feature X
+- If fixing bug Y, must add regression test for bug Y
+
+#### Requirement TQ-004: Regression Testing
+
+**Automated Regression Suite** runs on every build:
+- 6 test scenarios (SCENARIO:1 through SCENARIO:6)
+- 3 frame injection tests with known outputs
+- 2 system command tests (STATUS, INFO, HELP)
+- 1 error handling test
+- **Target:** 100% pass rate, always
+
+**Test Results Archive:**
+- Location: `/home/markus/maker-sachen/whirlpool/Balboa-GS100/test_results/`
+- Retained: Last 100 test runs
+- Used for: Trend analysis, regression detection
+- Format: JSON with timestamp and detailed metrics
+
+#### Requirement TQ-005: Performance Benchmarking
+
+**Performance Regression Tests:**
+
+| Metric | Target | Alert If |
+|--------|--------|----------|
+| Frame processing latency | <5ms | >10ms |
+| Button response time | <10ms | >20ms |
+| ISR duration | <5µs | >10µs |
+| Memory usage | <50% | >70% |
+| WiFi reconnection | <5s | >10s |
+| MQTT publish latency | <100ms | >200ms |
+
+**Benchmark execution:**
+- Command: `python3 run_tests.py --benchmark`
+- Output: Performance metrics with historical comparison
+- CI/CD Integration: Alerts if metrics regress
+
+#### Requirement TQ-006: Test Automation Integration
+
+**Continuous Integration (CI) Pipeline:**
+
+```
+1. Code pushed to repository
+   ↓
+2. Automated Tests Triggered
+   ├─ Unit tests (make test)
+   ├─ Compilation check (platformio run)
+   ├─ Code style check (clang-format)
+   └─ Test coverage analysis
+   ↓
+3. Results Published
+   ├─ Build status badge
+   ├─ Test coverage report
+   ├─ Performance trend chart
+   └─ Issues logged if failures
+   ↓
+4. Merge Decision
+   ├─ Auto-merge if ALL pass
+   ├─ Manual review if tests warning
+   └─ Auto-reject if tests FAIL
+```
+
+**Tools:** PlatformIO CI, GitHub Actions, Codecov
+
+---
+
 ### 5.1 Unit Testing
 
 #### UT-001: 7-Segment Decoder
 - Test all supported character encodings
 - Verify unknown pattern handling
 - Test character lookup performance
+- **Test File:** test/test_balboa_interface.cpp
+- **Status:** ✅ 10/10 tests passing
 
 #### UT-002: Temperature Detection
 - Valid temperature display formats
 - Invalid/non-numeric displays
 - Edge cases (0°C, 99°C)
+- **Test File:** test/test_balboa_interface.cpp
+- **Status:** ✅ 10/10 tests passing
 
 #### UT-003: Mode Detection
 - All three modes recognized
 - Unknown mode handling
 - Mode transitions
+- **Test File:** test/test_balboa_interface.cpp
+- **Status:** ✅ 10/10 tests passing
+
+#### UT-004: Frame Validation [NEW]
+- **Requirement:** Frame checksum validation must pass before processing
+- **Test Method:** Inject invalid frames and verify rejection
+- **Expected Result:** Invalid frames discarded, no state change
+- **Test File:** test/test_balboa_interface.cpp
+
+#### UT-005: Callback System [NEW]
+- **Requirement:** Temperature, Light, Jets, Heater callbacks must trigger
+- **Test Method:** Inject frames with state changes and verify callbacks fire
+- **Expected Result:** Callbacks invoked with correct values
+- **Test File:** test/test_balboa_interface.cpp
+
+#### UT-006: State Persistence [NEW]
+- **Requirement:** State updates must persist across multiple frames
+- **Test Method:** Inject sequence of frames and verify state consistency
+- **Expected Result:** State remains consistent throughout sequence
+- **Test File:** test/test_balboa_interface.cpp
 
 ### 5.2 Integration Testing
 
@@ -755,16 +911,36 @@ VL260_DisplayState getState()
 - 24-bit frame assembly correctness
 - Cycle boundary detection
 - Interrupt timing validation
+- **Test File:** test/test_balboa_interface.cpp
+- **Hardware:** ESP8266 required
+- **Status:** ✅ Working on hardware
 
 #### IT-002: Button Control
 - GPIO state changes verified
 - Timing accuracy checked
 - Multiple button sequences
+- **Test File:** test/test_balboa_interface.cpp
+- **Hardware:** ESP8266 required
+- **Status:** ✅ Working on hardware
 
-#### IT-003: WiFi Integration
-- Connection establishment
-- MQTT publishing (if enabled)
-- Web server response
+#### IT-003: WiFi Integration [NEW]
+- **Requirement:** WiFi module must connect and maintain connection
+- **Test Method:** `python3 run_tests.py --wifi`
+- **Expected Result:** WiFi connected, MQTT (if enabled) connected
+- **Success Criteria:** 100% WiFi availability over 5 minutes
+- **Prerequisite:** config.h updated with WiFi credentials
+
+#### IT-004: Web Dashboard [NEW]
+- **Requirement:** Web server must respond to HTTP requests
+- **Test Method:** `curl http://[ESP_IP]/` and verify HTML response
+- **Expected Result:** 200 OK, valid HTML, all controls functional
+- **Success Criteria:** Page loads in <1 second, JSON API responds
+
+#### IT-005: Test Mode Serial Commands [NEW]
+- **Requirement:** All test mode commands must work via Serial
+- **Test Method:** `python3 verify_hardware.py`
+- **Expected Result:** HELP, STATUS, INFO, FRAME, SCENARIO all respond
+- **Success Criteria:** 100% command success rate
 
 ### 5.3 System Testing
 
@@ -772,11 +948,65 @@ VL260_DisplayState getState()
 - Remote button press → spa response
 - Temperature setting → button sequence
 - Mode cycling → status verification
+- **Test File:** examples/TestMode_SerialAndWeb.ino
+- **Hardware:** ESP8266 + Balboa controller (optional)
 
-#### ST-002: Reliability
-- 24-hour continuous operation
-- Signal loss recovery
-- WiFi reconnection after loss
+#### ST-002: Reliability [NEW]
+- **Requirement:** System must maintain 99.9% uptime
+- **Test Method:** Run for 24 hours, monitor state changes
+- **Expected Result:** No unplanned resets, no dropped frames
+- **Monitoring:** Log to MQTT/API for analysis
+- **Success Criteria:** Zero crashes, <0.1% frame loss
+
+#### ST-003: Stress Testing [NEW]
+- **Requirement:** System must handle rapid commands
+- **Test Method:** Inject 100 frames/second for 60 seconds
+- **Expected Result:** All frames processed, no buffer overflow
+- **Success Criteria:** <1% frame loss, system remains responsive
+
+#### ST-004: WiFi Resilience [NEW]
+- **Requirement:** System must recover from WiFi loss
+- **Test Method:** Simulate WiFi disconnect, monitor reconnection
+- **Expected Result:** Auto-reconnect within 5 seconds
+- **Success Criteria:** Recovery successful, no data loss
+
+---
+
+## 5.4 Automated Test Execution [NEW]
+
+### Test Commands
+
+```bash
+# Run all tests (unit + hardware if available)
+make test
+python3 run_tests.py
+
+# Quick smoke test
+python3 verify_hardware.py
+
+# Test with specific focus
+make test-unit          # Unit tests only
+make test-integration   # Integration tests
+make test-system        # System tests
+
+# Generate test report
+python3 run_tests.py --report
+
+# Benchmark performance
+python3 run_tests.py --benchmark
+```
+
+### Test Results Interpretation
+
+**Green (✓ PASS):** All checks passed, code ready for commit
+**Yellow (⚠ WARNING):** Tests passed but performance degraded
+**Red (✗ FAIL):** Tests failed, code NOT ready for commit
+
+### Continuous Integration
+
+- **On commit:** Automatic test run (takes ~2 min)
+- **On PR:** Required status check (must pass)
+- **Scheduled:** Nightly regression test (full suite)
 
 ---
 

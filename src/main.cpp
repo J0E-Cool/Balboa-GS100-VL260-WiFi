@@ -1,205 +1,101 @@
- /*
- *    
- *    Main board: Wemos D1 mini - esp8266
- *  
- *    SPA display controller for Balboa system GS100
- *    
+#include <Arduino.h>
+#include "Balboa_VL260_Interface.h"
+#include "Balboa_TestMode.h"
+#include "Balboa_WiFi.h"
+#include "Balboa_WebDashboard.h"
+#include "config.h"
+
+/**
+ * Example: ESP8266 Testing Setup (Simplified)
+ * 
+ * This example demonstrates how to:
+ * 1. Use test mode via Serial for frame injection
+ * 2. Integrate with the Balboa interface callbacks
+ * 3. Monitor spa state in real-time
  */
 
-#include <WiFiClient.h>
-#ifdef ESP32
-#include <WebServer.h>
-#include <WiFi.h>
-#else
-#include <ESP8266WebServer.h>
-#include <ESP8266WiFi.h>  
-#endif
-#include "Balboa_GS100_Interface.h" 
-#include <index.h>
+// Pin definitions (test mode doesn't need actual hardware pins)
+#define PIN_CLK    D5   // Would be clock in real setup
+#define PIN_DATA   D6   // Would be data in real setup
+#define PIN_WARM   D1   // Would be warm button in real setup
+#define PIN_COOL   D2   // Would be cool button in real setup
+#define PIN_LIGHT  D4   // Would be light button in real setup
+#define PIN_JETS   D3   // Would be jets button in real setup
 
+// Global instances
+BalboaVL260_Interface spa(PIN_CLK, PIN_DATA, PIN_WARM, PIN_COOL, PIN_LIGHT, PIN_JETS, true);
+BalboaTestMode testMode;
+BalboaWiFi wifi;
+BalboaWebDashboard dashboard(80);
 
-
-#ifdef ESP32
-#define setClockPin 1  // CHANGE ME
-#define setReadPin  2  // CHANGE ME
-#define setWarmButtonPin 5 // CHANGE ME
-#define setLightButtonPin 6 // CHANGE ME
-#define setJetsButtonPin 7 // CHANGE ME
-#define setCoolButtonPin 8 // CHANGE ME 
-#else
-#define setClockPin D1  
-#define setReadPin  D2  
-#define setWarmButtonPin D5
-#define setLightButtonPin D6
-#define setJetsButtonPin D7
-#define setCoolButtonPin D8
-#endif
-#define LED_BUILTIN 2
-//#define debug true    // If true activate debug values to write to serial port
-
-//Constants
-const char *wifi_ssid                    = "Julias WLAN-Netzwerk";          // WiFi SSID
-const char *wifi_pwd                     = "Mvwidas20";          // WiFi Password 
-const char *wifi_hostname                = "SPA";
-
-//Globals 
-bool debug = true;    // If true activate debug values to write to serial port
-
-char serialMonitorInput       = 0;                  // Serial monitor data
-unsigned long printMillis     = 3000;               // Time in milliseconds the status are printed 
-unsigned long printPrevMillis = 0;                  // Store previous millis
-long output_counter = 0;
-
-// Initialize components
-WiFiClient espClient;                                           // Setup WiFi client definition WiFi
-BalboaVL100_Interface Balboa(setClockPin, setReadPin, setWarmButtonPin, setLightButtonPin, setJetsButtonPin, setCoolButtonPin, debug);
-#ifdef ESP32
-WebServer server(80);
-#else
-ESP8266WebServer server(80);
-#endif
-
-/**************************************************************************/
-/* Setup WiFi connection                                                  */
-/**************************************************************************/
-
-void setup_wifi() {
-
-    /*  WiFi status return values and meaning 
-        WL_IDLE_STATUS      = 0,
-        WL_NO_SSID_AVAIL    = 1,
-        WL_SCAN_COMPLETED   = 2,
-        WL_CONNECTED        = 3,
-        WL_CONNECT_FAILED   = 4,
-        WL_CONNECTION_LOST  = 5,
-        WL_WRONG_PASSWORD   = 6,
-        WL_DISCONNECTED     = 7 */
-  
-    if (debug){ Serial.print("WiFi.status(): "); Serial.println(WiFi.status()); }
-    
-    int WiFi_retry_counter = 0;
-    WiFi.mode(WIFI_STA);
-    WiFi.hostname(wifi_hostname);
-    #ifdef ESP32
-    WiFi.setSleep(false);
-    #else
-    WiFi.setSleepMode(WIFI_NONE_SLEEP);
-    #endif
-    WiFi.begin(wifi_ssid, wifi_pwd);
-    
-    // Loop until reconnected or max retry then restart
-    while (WiFi.status() != WL_CONNECTED){
-        WiFi_retry_counter ++;
-        if (WiFi_retry_counter == 30) {ESP.restart();}  
-        if (debug){ Serial.print("WiFi.status(): "); Serial.print(WiFi.status()); 
-                    Serial.print("   WiFi retry: "); Serial.println(WiFi_retry_counter); } 
-        delay(1000);
-    }
-    
-    if (debug){ Serial.print("WiFi connected: ");Serial.println(WiFi.localIP());}
-
-}
-
-// Inhalt der Weibseite generieren
-String prepareHtmlPage()
-{
-  String htmlPage = "Temperatur in &deg;C       :  " + String(Balboa.getTemperature()) + "<br>" +
-                    "Target Temperatur in &deg;C:  " + String(Balboa.getTargetTemperature()) + "<br>" +
-                    "Display:  " + String(Balboa.LCD_display) ;//+ "<br>" +
-                   // "Target Temperatur in &deg;C:  " + String(Balboa.getTargetTemperature()) + "<br>" +
-                  //  "Target Temperatur in &deg;C:  " + String(Balboa.getTargetTemperature());//Ausgabe der Temperatur+
-            
-  return htmlPage;
-}
-
-void handleRoot() 
-{
- String s = webpage;
- server.send(200, "text/html", s);
-}
-
-void setup()
-{
-  Serial.begin(115200);
-  Serial.println();
-  setup_wifi();
-  if (debug) { Serial.println("Welcome to SPA - Balboa system GS100");}
-  Balboa.begin();
-/*  while (WiFi.status() != WL_CONNECTED)
-  {
+void setup() {
+    Serial.begin(115200);
     delay(500);
-    Serial.print(".");
-  }
-  Serial.println(" verbunden");
-  server.begin();
-  Serial.printf("Webserver gestartet, öffnen Sie %s in einem Webbrowser\n", WiFi.localIP().toString().c_str());
-*/
-  server.on("/", []() {
-    //server.send(200, "text/plain", "Hi! I am ESP8266.");
-    server.send(200, "text/html", prepareHtmlPage());
-  });
-  
-  server.begin();
-  if (debug) { Serial.println("HTTP server started"); } 
-  if (debug) {
-    Serial.println("Temperature: " + String(Balboa.getTemperature()));
-    Serial.println("Target Temperature: " + String(Balboa.getTargetTemperature()));
-    Serial.println("DisplayDataBuffer: " + String(Balboa.displayDataBufferOverflow));
-    //Serial.println("Temperatur: " + String(Balboa.getTemperature()));
-    //Serial.println("Temperatur: " + String(Balboa.getTemperature()));
-  }
+    
+    Serial.println("\n\n=== Balboa ESP8266 System Starting ===");
+    Serial.println("Platform: ESP8266 (Wemos D1 mini)");
+    Serial.println("Firmware: TestMode + WiFi + WebDashboard");
+    
+    // Initialize WiFi
+    Serial.println("\n[System] Initializing WiFi...");
+    wifi.begin(WIFI_SSID, WIFI_PASSWORD, "", 0);  // MQTT disabled
+    
+    // Initialize WebDashboard
+    Serial.println("[System] Initializing WebDashboard...");
+    dashboard.begin();
+    
+    // Initialize test mode
+    Serial.println("[System] Initializing TestMode...");
+    testMode.begin(115200);
+    
+    // When frames are injected via test mode, process them
+    testMode.onFrameInjected([](uint32_t frame) {
+        Serial.println("[FRAME INJECTED] 0x" + String(frame, HEX));
+    });
+    
+    // Register spa callbacks
+    spa.onTemperatureChanged([](float temp) {
+        Serial.println("[CALLBACK] Temperature changed: " + String(temp) + "°C");
+    });
+    
+    spa.onLightStateChanged([](bool state) {
+        Serial.println("[CALLBACK] Light: " + String(state ? "ON" : "OFF"));
+    });
+    
+    spa.onJetsStateChanged([](bool state) {
+        Serial.println("[CALLBACK] Jets: " + String(state ? "ON" : "OFF"));
+    });
+    
+    spa.onHeaterStateChanged([](bool state) {
+        Serial.println("[CALLBACK] Heater: " + String(state ? "ON" : "OFF"));
+    });
+    
+    spa.onStatusMessageChanged([](const String& message) {
+        Serial.println("[CALLBACK] Status message: " + message);
+    });
+    
+    // Print available commands
+    Serial.println("\n=== Available Commands ===");
+    Serial.println("HELP              - Show all commands");
+    Serial.println("STATUS            - Show current spa state");
+    Serial.println("INFO              - Show system information");
+    Serial.println("FRAME:0xHHHHHH    - Inject custom frame");
+    Serial.println("SCENARIO:N        - Run scenario (1-6)");
+    Serial.println("SEQUENCE:NAME     - Run frame sequence");
+    Serial.println("STOP              - Stop current sequence");
+    Serial.println("\nType 'HELP' to see detailed help.\n");
 }
 
-
-
-void loop()
-{
-  Balboa.loop();
-  server.handleClient();
-  
-  if (debug == true && output_counter == 1000000) {
-    Serial.println("Temperature: " + String(Balboa.getTemperature()));
-    Serial.println("Target Temperature: " + String(Balboa.getTargetTemperature()));
-    Serial.println("DisplayData: " + String(Balboa.LCD_display));
-    Serial.println("DisplayPinStat: " + Balboa.getStateOfDisplayPin());    
-    Serial.println("ClockPinStat: " + Balboa.getStateOfClockPin());
-    Serial.println("ButtonWarmPinStat: " + Balboa.getStateOfWarmButtonPin());
-    Serial.println("Counter: " + String(output_counter));
-    output_counter = 0;
-    //Serial.println("Temperatur: " + String(Balboa.getTemperature()));
-    //Serial.println("Temperatur: " + String(Balboa.getTemperature()));
-  }
-  output_counter ++;
-/*
-  // warten auf Verbindung vom Client (Webbrowser)
-  if (WiFi.status() != WL_CONNECTED){ setup_wifi(); } // Check WiFi connnection reconnect otherwise 
-
- 
-      Serial.println("\n[Client hat sich verbunden]");
-      
-    while (server.client().connected())
-    {
-      // zeilenweise einlesen was der Client (Webbrowser) anfragt
-      if (client.available())
-      {
-        String line = client.readStringUntil('\r');
-        Serial.print(line);
-        // bis zum Ende der Anfrage warten (=Leerzeile)
-        if (line.length() == 1 && line[0] == '\n')
-        {
-          client.println(prepareHtmlPage()); // Antwort ausgeben
-          break;
-        }
-      }
-    }
+void loop() {
+    // Process spa frame data
+    spa.loop();
     
-    delay(1000); // dem Browser Zeit geben um die Antwort zu empfangen
-    // Die Verbindung schließen:
-    server.client().stop();
-    Serial.println("[Client getrennt]");
-    Serial.print("C = "); 
-    Serial.println(Balboa.getTemperature());
-    delay(10);
-  }
-  */
+    // Process test mode commands
+    testMode.loop();
+    
+    // Process WiFi connections and MQTT
+    wifi.loop();
+    
+    // Process WebDashboard HTTP requests
+    dashboard.loop();
 }

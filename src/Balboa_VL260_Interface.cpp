@@ -662,7 +662,9 @@ void BalboaVL260_Interface::checkAndPublishChanges() {
 
     // Check mode change
     if (state.spaMode != lastPublishedMode) {
-        invokeCallback(modeChangedCallback, state.spaMode);
+        if (modeChangedCallback) {
+            modeChangedCallback(state.spaMode);
+        }
         lastPublishedMode = state.spaMode;
     }
 

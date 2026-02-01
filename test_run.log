@@ -1,0 +1,206 @@
+
+======================================================================
+  BALBOA ESP8266 AUTOMATED TEST SUITE
+======================================================================
+✓ Connected to /dev/ttyUSB0 at 115200 baud
+
+[PHASE 1: System Commands]
+
+======================================================================
+TEST 1: HELP Command
+======================================================================
+  Output snippet:
+    > HELP
+    === Available Commands ===
+    FRAME:0xHHHHHH        - Inject single frame (e.g., FRAME:0x2F3704)
+    SCENARIO:N            - Run scenario 1-6
+    SEQUENCE:F1,F2,F3    - Inject frame sequence (h
+
+  ✓ PASSED
+
+======================================================================
+TEST 2: STATUS Command
+======================================================================
+  Output:
+    ex comma-separated)
+    STOP                  - Stop current sequence
+    STATUS                - Show test status
+    INFO                  - Show last frame details
+    HELP                  - Show this h
+
+  ✗ FAILED
+
+[PHASE 2: Frame Injection]
+
+======================================================================
+TEST 3: Frame Injection - 79°C with Light ON
+======================================================================
+  ✓ Command: FRAME:0x2F3704
+  ✓ Response: Frame accepted
+  Response: elp
+
+  ✓ PASSED
+
+======================================================================
+TEST 4: Frame Injection - 77°C with Light ON
+======================================================================
+  ✓ Command: FRAME:0x2D3704
+  ✓ Response: Frame accepted
+  Response: 4
+
+  ✓ PASSED
+
+======================================================================
+TEST 5: Frame Injection - 93°C with Light ON
+======================================================================
+  ✓ Command: FRAME:0x3D3704
+  ✓ Response: Frame accepted
+  Response: > FRAME:0x3D3704
+
+  ✓ PASSED
+
+[PHASE 3: Test Scenarios]
+
+======================================================================
+TEST 6: SCENARIO:1
+======================================================================
+  ✓ Command echo
+  ✓ TEST marker
+  ✓ Frames injected
+  ✓ Contains 'Running scenario'
+
+  Output snippet:
+    > SCENARIO:1
+    [TEST] Running scenario 1: Normal Operation (79F)
+    [TEST] Starting sequence with 3 frames
+    [#63] Injected frame 0x2f3704
+    [FRAME INJECTED] 0x2f3704
+    [#64] Injected frame 0x2f3704
+    [FRAME INJECTED] 0x2f3704
+    [#65] Injected frame 0x2f3704
+    [FRAME INJECTED] 0x2f3704
+    [TEST] Sequence complete
+
+  ✓ PASSED
+
+======================================================================
+TEST 7: SCENARIO:2
+======================================================================
+  ✓ Command echo
+  ✓ TEST marker
+  ✓ Frames injected
+  ✓ Contains 'Running scenario'
+
+  Output snippet:
+    > SCENARIO:2
+    [TEST] Running scenario 2: Temperature Adjustment (7975F)
+    [TEST] Starting sequence with 11 frames
+    [#66] Injected frame 0x2f3704
+    [FRAME INJECTED] 0x2f3704
+    [#67] Injected frame 0x2f3704
+    [FRAME INJECTED] 0x2f3704
+    [#68] Injected frame 0x2f3704
+    [FRAME INJECTED] 0x2f3704
+    [#69] Injected frame 0x0
+
+  ✓ PASSED
+
+======================================================================
+TEST 8: SCENARIO:3
+======================================================================
+  ✓ Command echo
+  ✓ TEST marker
+  ✓ Frames injected
+  ✓ Contains 'Running scenario'
+
+  Output snippet:
+    JECTED] 0x2d3704
+    [#73] Injected frame 0x0
+    [FRAME INJECTED] 0x0
+    [#74] Injected frame 0x2d3704
+    [FRAME INJECTED] 0x2d3704
+    [#75] Injected frame 0x2d3704
+    [FRAME INJECTED] 0x2d3704
+    [#76] Injected frame 0x2d3704
+    [FRAME INJECTED] 0x2d3704
+    > SCENARIO:3
+
+  ✓ PASSED
+
+======================================================================
+TEST 9: SCENARIO:4
+======================================================================
+  ✓ Command echo
+  ✓ TEST marker
+  ✓ Frames injected
+  ✓ Contains 'Running scenario'
+
+  Output snippet:
+    [FRAME INJECTED] 0x2f3f04
+    [#80] Injected frame 0x2f3f04
+    [FRAME INJECTED] 0x2f3f04
+    [#81] Injected frame 0x2f3f04
+    [FRAME INJECTED] 0x2f3f04
+    [#82] Injected frame 0x2e3704
+    [FRAME INJECTED] 0x2e3704
+    [#83] Injected frame 0x2e3f04
+    [FRAME INJECTED] 0x2e3f04
+
+  ✓ PASSED
+
+======================================================================
+TEST 10: SCENARIO:5
+======================================================================
+  ✓ Command echo
+  ✓ TEST marker
+  ✓ Frames injected
+  ✓ Contains 'Running scenario'
+
+  Output snippet:
+     with 6 frames
+    [#86] Injected frame 0x2f3704
+    [FRAME INJECTED] 0x2f3704
+    [#87] Injected frame 0x2f3704
+    [FRAME INJECTED] 0x2f3704
+    [#88] Injected frame 0x1f7f5c
+    [FRAME INJECTED] 0x1f7f5c
+    [#89] Injected frame 0x1f7f5c
+    [FRAME INJECTED] 0x1f7f5c
+    [#90] Injected frame 0x1f7f5c
+
+  ✓ PASSED
+
+======================================================================
+TEST 11: SCENARIO:6
+======================================================================
+  ✗ Command echo
+  ✓ TEST marker
+  ✓ Frames injected
+  ✗ Contains 'Running scenario'
+
+  Output snippet:
+    frames
+    [#92] Injected frame 0x2f3700
+    [FRAME INJECTED] 0x2f3700
+    [#93] Injected frame 0x2f3702
+    [FRAME INJECTED] 0x2f3702
+    [#94] Injected frame 0x2f3702
+    [FRAME INJECTED] 0x2f3702
+    [#95] Injected frame 0x2f3706
+    [FRAME INJECTED] 0x2f3706
+    [#96] Injected frame 0x2f3706
+
+  ✗ FAILED
+
+======================================================================
+TEST SUMMARY
+======================================================================
+Total Tests:    11
+Passed:         9 ✓
+Failed:         2 ✗
+Success Rate:   81.8%
+======================================================================
+
+✗ 2 test(s) failed
+
+✓ Results saved to test_results.json
