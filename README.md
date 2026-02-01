@@ -373,9 +373,7 @@ Wemos D1 Mini (ESP8266)
 
 ## 📄 License & Credits
 
-**Original Project:** Balboa-GS100 (J0E-Cool)  
-**Reference Implementation:** VL260 topside (kgstorm)  
-**Current Development:** Feature enhancement and WiFi integration
+**TBD**
 
 ---
 
