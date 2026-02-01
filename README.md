@@ -2,6 +2,8 @@
 
 An Arduino/ESP8266 library to directly interface with Balboa spa controllers (GS100, VL260) with WiFi remote control and Home Assistant integration.
 
+<img src="https://github.com/J0E-Cool/Balboa-GS100/blob/main/extras/docs/balboa-gs100.jpg" width="400"> <img src="https://github.com/J0E-Cool/Balboa-GS100/blob/main/extras/docs/VL100.jpg" width="400">
+
 **Status:** Phase 11 Complete - All features documented, ready for Phase 12 implementation  
 **Platform:** ESP8266 (Wemos D1 mini), Arduino Framework  
 
@@ -297,7 +299,7 @@ Common test frames:
 ## 🔌 Hardware Setup
 
 ### RJ45 Connector Pinout
-
+<img src="https://github.com/J0E-Cool/Balboa-GS100/blob/main/extras/docs/RJ45-jack.png">
 | PIN | Description | ESP8266 Pin | Direction |
 |-----|-------------|-------------|-----------|
 | 1 | 5V DC | - | Power In |
