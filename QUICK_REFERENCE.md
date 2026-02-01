@@ -274,7 +274,7 @@ void pressCool()
 ```
 ✅ Temperature Workflows (FE-008, FC-001)
 ✅ Security (config.h.example, .gitignore)
-✅ Documentation (FSD, SESSION_CONTEXT, QUICK_REFERENCE)
+✅ Documentation (FSD, QUICK_REFERENCE)
 ```
 
 ---

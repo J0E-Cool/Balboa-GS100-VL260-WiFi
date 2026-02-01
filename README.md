@@ -329,8 +329,7 @@ Wemos D1 Mini (ESP8266)
 
 | Document | Purpose | Content |
 |----------|---------|---------|
-| **FUNCTIONAL_SPECIFICATION.md** | Complete requirements | All features, constraints, APIs |
-| **SESSION_CONTEXT.md** | Development log | Implementation phases, architecture |
+| **BALBOA_GS100_VL260-FSD.md** | Complete specification | All features, constraints, APIs |
 | **QUICK_REFERENCE.md** | Quick guide | Feature matrix, API reference, use cases |
 | **IMPLEMENTATION_GUIDE.md** | API documentation | Class methods, parameters, return types |
 | **IMPLEMENTATION_STEPS.md** | Implementation roadmap | Phase 12 tasks, testing checklist |
@@ -342,10 +341,12 @@ Wemos D1 Mini (ESP8266)
 
 ### Installation
 1. Clone repository: `git clone <repo>`
-2. Copy `src/config.h.example` to `src/config.h`
-3. Edit `src/config.h` with your WiFi credentials
-4. Build with PlatformIO: `platformio run`
-5. Upload to Wemos D1 mini: `platformio run --target upload`
+2. Install PlatformIO: `pip install platformio`
+3. Build firmware: `platformio run --environment d1_mini`
+4. Upload to Wemos D1 mini: `platformio run --target upload --environment d1_mini`
+5. On first boot: ESP creates AP "Balboa-Setup" for WiFi configuration
+6. Connect to AP and configure WiFi credentials via web portal (192.168.4.1)
+7. Access WebDashboard at ESP's IP address (shown on Serial Monitor)
 
 ---
 
@@ -360,20 +361,18 @@ Wemos D1 Mini (ESP8266)
 - Mode detection & control
 - Status message decoding (11 error codes)
 
-### ⏳ Phase 12 - Ready for Implementation
-1. **Light Control** (Priority 1, ~2 hours)
-2. **Jets Pump Control** (Priority 2, ~2 hours)
-3. **Mode Monitoring** (Priority 3, ~1 hour)
-4. **Heater Monitoring** (Priority 4, ~1 hour)
-5. **Boot Sequence Detection** (Priority 5, ~4-6 hours)
-
-**Total Phase 12 Effort:** ~12-14 hours
+### ⏳ Phase 12+ - Future Implementation
+1. **Spa Data Integration** - Connect real spa frames to WebDashboard
+2. **MQTT Provisioning** - Enable MQTT for Home Assistant (currently disabled)
+3. **OTA Updates** - Over-The-Air firmware updates
+4. **Enhanced Web UI** - Real-time dashboard with live updates
+5. **Mobile App** - Native mobile control application
 
 ---
 
-## 📄 License & Credits
+## 📄 License
 
-**TBD**
+MIT License - See LICENSE file for details
 
 ---
 

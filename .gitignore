@@ -3,6 +3,9 @@
 
 # Configuration with Secrets
 src/config.h
+config.h.user
+*.secrets
+credentials.json
 
 # Backups
 *.tar.gz
@@ -53,3 +56,5 @@ node_modules
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+SESSION_CONTEXT.md
+SESSION_STATE.md

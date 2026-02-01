@@ -1,32 +1,80 @@
-# WiFi & MQTT Konfiguration
+# WiFi Konfiguration
 
-## Schritt 1: WiFi-Credentials eintragen
+## Schritt 1: WiFi-Anmeldedaten eingeben
 
-Bearbeite `src/config.h` Zeilen 25-26:
+**Neuer Prozess (Empfohlen):**
 
-```cpp
-#define WIFI_SSID          "YOUR_SSID_HERE"
-#define WIFI_PASSWORD      "YOUR_PASSWORD_HERE"
+1. Flashe die Firmware auf den ESP8266
+2. Bei erstem Boot erstellt der ESP einen AP: `Balboa-Setup`
+3. Verbinde dich mit diesem AP
+4. Öffne im Browser: `http://192.168.4.1`
+5. Wähle dein WiFi-Netzwerk
+6. Gebe dein WiFi-Passwort ein
+7. Bestätige die Konfiguration
+8. ESP verbindet sich automatisch
+9. WebDashboard ist verfügbar unter der angezeigte IP-Adresse
+
+**Vorteile:**
+- ✅ Keine Passwörter im Code
+- ✅ Einfacher Setup ohne Editing
+- ✅ Passwörter verschlüsselt im ESP gespeichert
+- ✅ Keine Exposition im Repository
+
+## Schritt 2: Verbindung überprüfen
+
+Öffne die Serial Monitor (115200 Baud):
+```
+[WiFiProvisioning] Starting WiFi provisioning system...
+[WiFiProvisioning] ✓ Connected to WiFi!
+[WiFiProvisioning] SSID: YourNetworkName
+[WiFiProvisioning] IP: 192.168.x.x
 ```
 
-**Beispiel für lokales Netzwerk:**
-```cpp
-#define WIFI_SSID          "MyHomeWiFi"
-#define WIFI_PASSWORD      "MySecurePassword123"
+## Schritt 3: WebDashboard testen
+
+Öffne in deinem Browser:
+```
+http://192.168.x.x/api/status
 ```
 
-## Schritt 2: MQTT-Broker konfigurieren (optional)
-
-Zeile 32 in `src/config.h`:
-
-```cpp
-#define MQTT_HOST           "homeassistant.local"  // Ändere zu deiner MQTT IP
+Erwartete Antwort:
+```json
+{
+  "temperature": 0.0,
+  "heater": false,
+  "jets": false,
+  "light": false,
+  "status": "",
+  "mode": "ECO"
+}
 ```
 
-Optionen:
-- **Home Assistant mit Standard-Port:** `"homeassistant.local"` oder `"192.168.x.x"`
-- **Externer MQTT-Broker:** `"mqtt.example.com"`
-- **Lokal (ohne HA):** `"192.168.1.100"` oder `"mqtt.local"`
+## Optional: WiFi zurücksetzen
+
+Um die WiFi-Konfiguration zu ändern, sende über Serial Monitor:
+```
+WIFI_RESET
+```
+
+Der ESP wird neu gestartet und zeigt wieder die `Balboa-Setup` AP.
+
+## MQTT Konfiguration
+
+MQTT ist standardmäßig **deaktiviert**. Um es zu aktivieren:
+
+1. Editiere `src/config.h` Zeile 31:
+```cpp
+#define MQTT_ENABLED 1      // Set to 1 to enable MQTT
+```
+
+2. Konfiguriere MQTT-Host:
+```cpp
+#define MQTT_HOST           "homeassistant.local"  // oder deine MQTT-IP
+```
+
+3. Recompile und upload
+
+**Hinweis:** MQTT-Passwörter sollten nicht im Code hardcodiert sein. Ein zukünftiges Update wird MQTT-Credential-Provisioning unterstützen.
 
 ## Schritt 3: Nach Änderung kompilieren und hochladen
 

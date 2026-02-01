@@ -95,9 +95,8 @@ Success Rate:   100.0%
 
 ### Configuration System
 ```cpp
-// WiFi Setup
-#define WIFI_SSID "YOUR_SSID_HERE"
-#define WIFI_PASSWORD "YOUR_PASSWORD_HERE"
+// WiFi Setup (configured via web provisioning)
+// On first boot, connect to AP "Balboa-Setup" and enter credentials
 
 // MQTT Topics (Home Assistant compatible)
 #define MQTT_TOPIC_TEMP "home/spa/temperature"
@@ -178,10 +177,10 @@ mqtt:
 ```
 
 **Next Steps to Enable:**
-1. Edit `src/config.h` and set WiFi SSID/password
-2. Set MQTT_SERVER to your Home Assistant IP
-3. Rebuild and upload firmware
-4. Monitor MQTT topics in Home Assistant
+1. On first boot, connect to AP "Balboa-Setup" and enter WiFi credentials
+2. MQTT is currently disabled (can be enabled in config.h if broker available)
+3. Rebuild firmware if MQTT credentials needed
+4. Monitor device connection on Serial Monitor
 
 ---
 
@@ -333,12 +332,13 @@ NO code commits allowed if tests fail!
 ### Immediate (Today)
 1. Run automated test suite: `python3 run_tests.py`
 2. Verify WebDashboard: Navigate to `http://[ESP_IP]:80`
-3. Update `config.h` with WiFi credentials
-4. Test WiFi connectivity
+3. Configure WiFi via "Balboa-Setup" AP on first boot
+4. Verify connection on Serial Monitor
 
 ### Short Term (This Week)
-1. Deploy to Home Assistant with MQTT
-2. Test real-world spa scenarios
+1. Connect real spa interface for data integration
+2. Test WebDashboard with live spa data
+3. Optionally: Enable MQTT for Home Assistant
 3. Performance benchmark: `python3 run_tests.py --benchmark`
 4. Create CI/CD pipeline for GitHub
 
