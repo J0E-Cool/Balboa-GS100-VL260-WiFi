@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "Balboa_VL260_Interface.h"
 #include "Balboa_TestMode.h"
+#include "Balboa_WiFiProvisioning.h"
 #include "Balboa_WiFi.h"
 #include "Balboa_WebDashboard.h"
 #include "config.h"
@@ -25,6 +26,7 @@
 // Global instances
 BalboaVL260_Interface spa(PIN_CLK, PIN_DATA, PIN_WARM, PIN_COOL, PIN_LIGHT, PIN_JETS, true);
 BalboaTestMode testMode;
+BalboaWiFiProvisioning wifiProvisioning;
 BalboaWiFi wifi;
 BalboaWebDashboard dashboard(80);
 
@@ -34,13 +36,13 @@ void setup() {
     
     Serial.println("\n\n=== Balboa ESP8266 System Starting ===");
     Serial.println("Platform: ESP8266 (Wemos D1 mini)");
-    Serial.println("Firmware: TestMode + WiFi + WebDashboard");
+    Serial.println("Firmware: TestMode + WiFi Provisioning + WebDashboard");
     
-    // Initialize WiFi
-    Serial.println("\n[System] Initializing WiFi...");
-    wifi.begin(WIFI_SSID, WIFI_PASSWORD, "", 0);  // MQTT disabled
+    // Initialize WiFi Provisioning (captive portal + credential management)
+    Serial.println("\n[System] Initializing WiFi Provisioning...");
+    wifiProvisioning.begin();
     
-    // Initialize WebDashboard
+    // Initialize WebDashboard (will serve setup portal if needed)
     Serial.println("[System] Initializing WebDashboard...");
     dashboard.begin();
     
@@ -93,9 +95,11 @@ void loop() {
     // Process test mode commands
     testMode.loop();
     
-    // Process WiFi connections and MQTT
-    wifi.loop();
+    // Process WiFi provisioning and connections
+    wifiProvisioning.loop();
     
-    // Process WebDashboard HTTP requests
-    dashboard.loop();
+    // Process WebDashboard HTTP requests (only if WiFi connected)
+    if (wifiProvisioning.isConnected()) {
+        dashboard.loop();
+    }
 }
