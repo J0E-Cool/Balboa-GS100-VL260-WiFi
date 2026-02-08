@@ -26,9 +26,14 @@ public:
     void setLight(bool state) { light = state; }
     void setStatusMessage(const String& status) { statusMessage = status; }
     void setMode(const String& mode) { spaMode = mode; }
+    void setTempFromSpa(bool valid) { tempFromSpa = valid; }
     
     // Get status as JSON
     String getStatusJSON() const;
+    
+    // Button callbacks
+    typedef std::function<void(const String&)> ButtonCallback;
+    void onButtonPress(ButtonCallback callback) { buttonCallback = callback; }
     
     // Start/Stop
     bool isRunning() { return running; }
@@ -36,6 +41,7 @@ public:
 private:
     ESP8266WebServer server;
     bool running = false;
+    ButtonCallback buttonCallback = nullptr;
     
     // Current state
     float currentTemp = 0.0f;
@@ -43,6 +49,7 @@ private:
     bool heater = false;
     bool jets = false;
     bool light = false;
+    bool tempFromSpa = false;  // true wenn Temperatur von Spa empfangen
     String statusMessage = "";
     String spaMode = "ECO";
     

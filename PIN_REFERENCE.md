@@ -1,0 +1,134 @@
+# Pin-Belegung - Balboa GS100 ESP8266 Interface
+
+## Aktuelle Pin-Konfiguration (Final)
+
+### Spa-Interface Pins
+| Funktion | ESP Pin | GPIO | Richtung | Beschreibung |
+|----------|---------|------|----------|--------------|
+| **CLK** | D5 | GPIO14 | Output | Clock-Signal zum Display |
+| **DATA** | D6 | GPIO12 | Input | Daten vom Display lesen |
+
+### Button-Simulation Pins (120ms LOW-Pulse)
+| Button | ESP Pin | GPIO | Beschreibung |
+|--------|---------|------|--------------|
+| **WARM** | D7 | GPIO13 | Temperatur erhöhen |
+| **COOL** | D0 | GPIO16 | Temperatur senken |
+| Funktion | ESP Pin | GPIO | Beschreibung |
+|----------|---------|------|--------------|
+| **Status LED** | D4 | GPIO2 | Blaue LED (invertiert) |
+
+## LED-Verhalten
+
+### Heartbeat (System läuft)
+- **Intervall:** Alle 3 Sekunden
+- **Dauer:** 100ms Blink
+- **Bedeutung:** System arbeitet normal
+
+### Button-Feedback
+- **Trigger:** Button-Klick im WebDashboard
+- **Dauer:** 300ms Blink
+- **Bedeutung:** Befehl wurde empfangen und GPIO-Puls gesendet
+
+## Signale (für Oszilloskop-Messungen)
+
+### Button-Pulse
+- **Normal:** HIGH (3.3V)
+- **Aktiv:** LOW (0V) für 120ms
+- **Trigger:** Fallende Flanke
+- **Oszilloskop:** 50 ms/Div, 1V/Div
+
+### Beispiel - WARM Button Test:
+1. Oszilloskop an **D7** (GPIO13)
+2. Trigger: Fallende Flanke bei 1.5V
+3. Browser: http://192.168.178.195
+4. Klick auf 🔥 WARM
+5. Erwartung: 120ms LOW-Puls + LED blinkt 300ms
+
+## Stromversorgung
+
+### Während Entwicklung (USB)
+- **5V vom Controller Board:** Abklemmen/Trennen
+- **USB:** Versorgt ESP8266 + Schaltung
+- **Serial Monitor:** Verfügbar
+
+### Im Betrieb (Spa)
+- **5V vom Controller Board:** An ESP VIN/5V
+- **USB:** Abziehen
+- **Serial Monitor:** Nicht verfügbar (optional: FTDI-Adapter)
+
+## Pin-Übersicht Wemos D1 mini
+
+```
+         ESP8266 Wemos D1 mini
+         
+    RST  o                    o TX  (GPIO1)
+    A0   o                    o RX  (GPIO3)
+    D0   o  (GPIO16) → COOL  o D1  (GPIO5)  → LIGHT
+    D2   o  (GPIO4)  → JETS  o D3  (GPIO0)
+    D4   o  (GPIO2) LED       o D5  (GPIO14) → CLK
+    GND  o                    o D6  (GPIO12) → DATA
+    5V   o                    o D7  (GPIO13) → WARM
+    3V3  o                    o D8  (GPIO15) [NICHT BENUTZT - Pull-down!]
+```
+
+## WebDashboard
+
+**URL:** http://192.168.178.195
+
+**Buttons verfügbar:**
+- 🔥 **WARM** - Erhöht Zieltemperatur (Puls auf D7)
+- ❄️ **COOL** - Senkt Zieltemperatur (Puls auf D0)
+- 💡 **LIGHT** - Schaltet Beleuchtung (Puls auf D1)
+- 🌀 **JETS** - Schaltet Pumpe/Jets (Puls auf D2)
+
+**Live-Updates:**
+- Status wird alle 2 Sekunden aktualisiert
+- Zeigt: Temperatur, Ziel, Heizung, Jets, Licht, Modus
+
+## Nächste Schritte
+
+### 1. Hardware-Verdrahtung
+- Verbinde Buttons laut Tabelle oben
+- CLK, DATA an Spa-Display anschließen
+- GND gemeinsam verbinden
+- 5V vom Spa-Controller → ESP (USB entfernen!)
+
+### 2. Test mit Spa-Display
+- Display und Controller Board anschließen
+- ESP empfängt Frames vom Display
+- Buttons senden Befehle an Spa
+- WebDashboard zeigt Live-Status
+
+### 3. Fehlersuche
+- Serial Monitor: `make monitor` oder `pio device monitor`
+- LED blinkt = System läuft
+- Oszilloskop an Button-Pins = Pulse sichtbar
+- Browser Konsole F12 = WebDashboard Debug
+
+## Wichtige Befehle
+
+```bash
+# Build + Upload
+make upload
+# oder
+pio run -e d1_mini -t upload
+
+# Serial Monitor
+make monitor
+# oder  
+pio device monitor -p /dev/ttyUSB0 -b 115200
+
+# Hardware Test (ohne Spa)
+pio run -e hardware_test -t upload
+
+# Status check
+curl http://192.168.178.195/api/status
+```
+
+## Notizen
+
+- **LED invertiert:** LOW = an, HIGH = aus
+- **Buttons aktiv-LOW:** Normalerweise HIGH, beim Drücken 120ms LOW
+- **D0 (GPIO16):** Für digitale Ausgänge geeignet (COOL Button)
+- **D8 (GPIO15):** NICHT VERWENDEN - Pull-Down-Widerstand, nur ~1V Ausgangsspannung!
+- **WiFi:** Automatische Verbindung zu "Julias WLAN-Netzwerk"

@@ -14,6 +14,9 @@ void BalboaWebDashboard::begin() {
     server.on("/api/button/cool", [this]() { handleButtonPress("COOL"); });
     server.on("/api/button/light", [this]() { handleButtonPress("LIGHT"); });
     server.on("/api/button/jets", [this]() { handleButtonPress("JETS"); });
+    server.on("/api/mode/eco", [this]() { handleButtonPress("MODE_ECO"); });
+    server.on("/api/mode/standard", [this]() { handleButtonPress("MODE_STANDARD"); });
+    server.on("/api/mode/sleep", [this]() { handleButtonPress("MODE_SLEEP"); });
     server.onNotFound([this]() { handleNotFound(); });
     
     server.begin();
@@ -34,8 +37,13 @@ void BalboaWebDashboard::stop() {
 
 String BalboaWebDashboard::getStatusJSON() const {
     String json = "{";
-    json += "\"temperature\":" + String(currentTemp, 1) + ",";
-    json += "\"targetTemperature\":" + String(targetTemp, 1) + ",";
+    if (tempFromSpa) {
+        json += "\"temperature\":" + String((int)currentTemp) + ",";
+    } else {
+        json += "\"temperature\":\"-\",";
+    }
+    json += "\"targetTemperature\":" + String((int)targetTemp) + ",";
+    json += "\"tempFromSpa\":" + String(tempFromSpa ? "true" : "false") + ",";
     json += "\"heater\":" + String(heater ? "true" : "false") + ",";
     json += "\"jets\":" + String(jets ? "true" : "false") + ",";
     json += "\"light\":" + String(light ? "true" : "false") + ",";
@@ -46,32 +54,93 @@ String BalboaWebDashboard::getStatusJSON() const {
 }
 
 void BalboaWebDashboard::handleRoot() {
-    // Simple HTML response - no complex JavaScript to avoid compilation issues
-    const char html[] = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n"
-        "<html><head><title>Balboa Spa</title></head><body>"
-        "<h1>Balboa Spa Control</h1>"
-        "<p>API Endpoints:</p>"
-        "<ul>"
-        "<li>GET /api/status - Current status JSON</li>"
-        "<li>POST /api/button/warm - Warm button</li>"
-        "<li>POST /api/button/cool - Cool button</li>"
-        "<li>POST /api/button/light - Light button</li>"
-        "<li>POST /api/button/jets - Jets button</li>"
-        "</ul>"
-        "</body></html>";
+    String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<title>Balboa Spa Control</title>"
+        "<style>"
+        "body{font-family:Arial,sans-serif;background:#1a1a2e;color:#eee;margin:0;padding:20px;text-align:center}"
+        ".container{max-width:600px;margin:0 auto;background:#16213e;border-radius:15px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.5)}"
+        "h1{color:#0f3460;margin:0 0 20px 0}"
+        ".status-box{background:#0f3460;border-radius:10px;padding:15px;margin-bottom:20px}"
+        ".temp-display{font-size:48px;font-weight:bold;color:#00d4ff;margin:10px 0}"
+        ".target-temp{font-size:24px;color:#aaa;margin:5px 0}"
+        ".status-item{display:inline-block;margin:10px;padding:8px 15px;border-radius:20px;background:#1a1a2e}"
+        ".status-on{background:#00d4ff;color:#000;font-weight:bold}"
+        ".buttons{margin:20px 0}"
+        ".btn{display:inline-block;width:140px;height:60px;margin:10px;font-size:18px;font-weight:bold;"
+        "border:none;border-radius:10px;cursor:pointer;transition:all 0.3s;color:#fff}"
+        ".btn:active{transform:scale(0.95)}"
+        ".btn-warm{background:linear-gradient(145deg,#e94560,#c23050)}"
+        ".btn-cool{background:linear-gradient(145deg,#00d4ff,#0099cc)}"
+        ".btn-light{background:linear-gradient(145deg,#ffd700,#ccaa00)}"
+        ".btn-jets{background:linear-gradient(145deg,#7b68ee,#5a4db3)}"
+        ".btn:hover{opacity:0.8;transform:scale(1.05)}"
+        ".btn-mode{display:inline-block;width:120px;height:50px;margin:5px;font-size:16px;font-weight:bold;"
+        "border:2px solid #00d4ff;border-radius:8px;cursor:pointer;transition:all 0.3s;color:#00d4ff;background:#16213e}"
+        ".btn-mode:hover{background:#00d4ff;color:#000;transform:scale(1.05)}"
+        ".btn-mode:active{transform:scale(0.95)}"
+        ".btn-mode-eco{}"
+        ".btn-mode-std{}"
+        ".btn-mode-slp{}"
+        ".message{margin-top:15px;padding:10px;border-radius:5px;background:#0f3460;color:#00d4ff;font-size:14px}"
+        "</style></head><body>"
+        "<div class='container'>"
+        "<h1>🌊 Balboa Spa Control</h1>"
+        "<div class='status-box'>"
+        "<div class='temp-display' id='temp'>--°C</div>"
+        "<div class='target-temp'>Ziel: <span id='target'>--</span>°C <span id='temp-hint' style='color:#ff6b6b;font-size:14px'></span></div>"        "<div style='margin-top:10px;font-size:18px;color:#00d4ff'>Modus: <span id='mode'>--</span></div>"        "<div style='margin-top:15px'>"
+        "<span class='status-item' id='status-heater'>Heizung: OFF</span>"
+        "<span class='status-item' id='status-jets'>Jets: OFF</span>"
+        "<span class='status-item' id='status-light'>Licht: OFF</span>"
+        "</div>"
+        "<div class='message' id='status-msg'>Bereit</div>"
+        "</div>"
+        "<div class='buttons'>"
+        "<button class='btn btn-warm' onclick='press(\"warm\")'>🔥 WARM<br><small>Temp +</small></button>"
+        "<button class='btn btn-cool' onclick='press(\"cool\")'>❄️ COOL<br><small>Temp -</small></button><br>"
+        "<button class='btn btn-light' onclick='press(\"light\")'>💡 LIGHT<br><small>Beleuchtung</small></button>"
+        "<button class='btn btn-jets' onclick='press(\"jets\")'>🌀 JETS<br><small>Pumpe</small></button>"
+        "</div>"
+        "<div style='margin-top:20px;border-top:2px solid #0f3460;padding-top:20px'>"
+        "<div style='font-size:16px;color:#aaa;margin-bottom:10px'>Modus wählen:</div>"
+        "<button class='btn-mode btn-mode-eco' onclick='setMode(\"eco\")'>🌱 ECO</button>"
+        "<button class='btn-mode btn-mode-std' onclick='setMode(\"standard\")'>⚡ STANDARD</button>"
+        "<button class='btn-mode btn-mode-slp' onclick='setMode(\"sleep\")'>😴 SLEEP</button>"
+        "</div>"
+        "</div>"
+        "<script>"
+        "function press(btn){"
+        "fetch('/api/button/'+btn,{method:'POST'})"
+        ".then(r=>r.text())"
+        ".then(d=>{document.getElementById('status-msg').innerText='✓ '+btn.toUpperCase()+' gedrückt';updateStatus();})"
+        ".catch(e=>document.getElementById('status-msg').innerText='❌ Fehler: '+e);"
+        "}"        "function setMode(mode){"
+        "fetch('/api/mode/'+mode,{method:'POST'})"
+        ".then(r=>r.text())"
+        ".then(d=>{document.getElementById('status-msg').innerText='✓ Modus '+mode.toUpperCase()+' wird gesetzt...';updateStatus();})"
+        ".catch(e=>document.getElementById('status-msg').innerText='❌ Fehler: '+e);"
+        "}"        "function updateStatus(){"
+        "fetch('/api/status')"
+        ".then(r=>r.json())"
+        ".then(d=>{"
+        "if(d.tempFromSpa){document.getElementById('temp').innerText=parseInt(d.temperature)+'°C';document.getElementById('temp-hint').innerText='';}else{document.getElementById('temp').innerText='--°C';document.getElementById('temp-hint').innerText='(Programmwert)'}"
+        "document.getElementById('target').innerText=parseInt(d.targetTemperature);"
+        "document.getElementById('mode').innerText=d.mode;"
+        "document.getElementById('status-heater').className='status-item'+(d.heater?' status-on':'');"
+        "document.getElementById('status-heater').innerText='Heizung: '+(d.heater?'ON':'OFF');"
+        "document.getElementById('status-jets').className='status-item'+(d.jets?' status-on':'');"
+        "document.getElementById('status-jets').innerText='Jets: '+(d.jets?'ON':'OFF');"
+        "document.getElementById('status-light').className='status-item'+(d.light?' status-on':'');"
+        "document.getElementById('status-light').innerText='Licht: '+(d.light?'ON':'OFF');"
+        "if(d.status)document.getElementById('status-msg').innerText=d.status;"
+        "})"
+        ".catch(e=>console.error(e));"
+        "}"
+        "updateStatus();"
+        "setInterval(updateStatus,2000);"
+        "</script></body></html>";
     
-    server.send(200, "text/html", 
-        "<html><head><title>Balboa Spa</title></head><body>"
-        "<h1>Balboa Spa Control</h1>"
-        "<p>API Endpoints:</p>"
-        "<ul>"
-        "<li>GET /api/status - Current status JSON</li>"
-        "<li>POST /api/button/warm - Warm button</li>"
-        "<li>POST /api/button/cool - Cool button</li>"
-        "<li>POST /api/button/light - Light button</li>"
-        "<li>POST /api/button/jets - Jets button</li>"
-        "</ul>"
-        "</body></html>");
+    server.send(200, "text/html", html);
 }
 
 void BalboaWebDashboard::handleStatus() {
@@ -81,6 +150,11 @@ void BalboaWebDashboard::handleStatus() {
 void BalboaWebDashboard::handleButtonPress(const String& button) {
     server.send(200, "text/plain", "Button " + button + " pressed");
     Serial.println("[WebDashboard] Button pressed: " + button);
+    
+    // Trigger callback if registered
+    if (buttonCallback) {
+        buttonCallback(button);
+    }
 }
 
 void BalboaWebDashboard::handleNotFound() {

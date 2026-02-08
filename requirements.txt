@@ -1,0 +1,12 @@
+# Python dependencies for Balboa ESP8266 project
+# Install with: pip3 install --user -r requirements.txt
+
+# Serial communication
+pyserial>=3.5
+
+# For test scripts
+pytest>=7.0.0
+pytest-timeout>=2.1.0
+
+# Optional: For advanced serial tools
+pyserial-asyncio>=0.6

@@ -131,7 +131,9 @@ T0-350ms: Home Assistant updated via MQTT
 #### Requirement FA-003: Temperature Detection
 - **Description:** System SHALL automatically recognize temperature values on the display
 - **Format:** Two-digit numeric display (e.g., "38" = 38°C)
+- **Display Format:** Integer values only, no decimal places
 - **Range:** 0-99°C
+- **Invalid/No Data:** Display as "--°C" (two dashes) in web interface
 - **Validation:** Temperature valid only when first digit is space
 
 #### Requirement FA-004: Status Bit Extraction
@@ -404,7 +406,7 @@ T0-350ms: Home Assistant updated via MQTT
 #### Requirement FE-004: Blinking Display Pattern
 - **Description:** System SHALL recognize blinking pattern when temperature is being adjusted
 - **Pattern:** Display alternates between:
-  - Frame N: Temperature value (e.g., "38" for 38°C)
+  - Frame N: Temperature value (e.g., "38" = 38°C, displayed without decimals)
   - Frame N+1: Blank display (0x00 in p2/p3)
   - Frame N+2: Temperature value again
 - **Frequency:** Alternates every ~2.4ms (one frame per cycle)
@@ -724,9 +726,94 @@ VL260_DisplayState getState()
 #### Web API Endpoints
 - **GET /:** Status HTML page
 - **GET /api/status:** JSON state object
-- **POST /api/button/warm:** Simulate warm press
-- **POST /api/button/cool:** Simulate cool press
+- **POST /api/button/warm:** Simulate warm press / Increase target temperature
+- **POST /api/button/cool:** Simulate cool press / Decrease target temperature
+- **POST /api/button/light:** Toggle spa light
+- **POST /api/button/jets:** Toggle spa jets
 - **POST /api/mode:** Change to specified mode
+
+#### Web Dashboard Specifications (BalboaWebDashboard)
+
+**Purpose:** Interactive HTML-based control interface for spa via web browser
+
+**Access:**
+- **URL:** http://[ESP_IP]/ (e.g., http://192.168.178.195)
+- **Port:** 80 (HTTP)
+- **Auto-refresh:** 2-second interval for status updates
+
+**Pin Configuration:**
+- **CLK:** D5 (GPIO14) - Clock signal to spa display
+- **DATA:** D6 (GPIO12) - Data signal from spa display
+- **WARM Button:** D7 (GPIO13) - Temperature increase / Warm button simulation
+- **COOL Button:** D0 (GPIO16) - Temperature decrease / Cool button simulation (changed from D8 due to GPIO15 pull-down)
+- **LIGHT Button:** D1 (GPIO5) - Light toggle button simulation
+- **JETS Button:** D2 (GPIO4) - Jets toggle button simulation
+- **LED Status:** D4 (GPIO2) - Status LED (built-in LED, inverted logic)
+
+**Pin Selection Notes:**
+- GPIO15 (D8) avoided: Has internal pull-down resistor, only ~1V output instead of 3.3V
+- GPIO16 (D0) used for COOL: No pull-down, full 3.3V output capability
+
+**Temperature Management:**
+- **Default Target:** 26°C (when no spa data available)
+- **Adjustable Range:** 20-40°C
+- **Increment/Decrement:** 1°C per button press
+- **WARM Button:** Increases target temperature by 1°C (max 40°C)
+- **COOL Button:** Decreases target temperature by 1°C (min 20°C)
+- **Persistence:** Target temperature persists until spa data received or ESP reset
+
+**Display Format Requirements:**
+
+*Current Water Temperature:*
+- **Valid Data Available:** Display as integer without decimals (e.g., "36°C")
+- **No Valid Data:** Display as "--°C" (two dashes, not a single dash)
+- **Data Source:** Read from spa display via CLK/DATA lines
+- **Update:** Real-time when spa connected and sending frames
+
+*Target Temperature:*
+- **Format:** Integer without decimals (e.g., "26°C")
+- **Default State:** When no spa data available, show "(Programmwert)" hint in red
+- **Connected State:** Remove hint when valid spa temperature data received
+- **Adjustable:** Via WARM/COOL buttons in web interface or physical buttons
+
+**LED Status Feedback:**
+- **Heartbeat Mode:** 3-second interval, 100ms blink (indicates system alive)
+- **Button Press Mode:** 300ms continuous blink when any button pressed
+- **Logic:** Inverted (LOW = LED on, HIGH = LED off)
+- **Priority:** Button press overrides heartbeat
+
+**Button Pulse Specifications:**
+- **Pulse Duration:** 120ms LOW signal
+- **Pre-pulse:** 10ms HIGH
+- **Post-pulse:** 10ms HIGH
+- **Pin Mode:** OUTPUT during pulse, INPUT_PULLUP after pulse
+- **Verification:** Measurable on oscilloscope as 120ms LOW pulse
+
+**JSON API Response Format:**
+```json
+{
+  "temperature": "--",  // or numeric value (integer, no decimals)
+  "targetTemperature": 26,  // integer, no decimals
+  "tempFromSpa": false,  // true when spa data available
+  "heater": false,
+  "jets": false,
+  "light": false,
+  "status": "Bereit",
+  "mode": "ECO"
+}
+```
+
+**Behavioral Requirements:**
+- **RE-WD-001:** Target temperature SHALL default to 26°C on first boot
+- **RE-WD-002:** Target temperature SHALL persist across web page refreshes
+- **RE-WD-003:** Water temperature SHALL display "--°C" when no spa data available
+- **RE-WD-004:** "(Programmwert)" hint SHALL appear when tempFromSpa is false
+- **RE-WD-005:** WARM button SHALL increase target by 1°C (max 40°C)
+- **RE-WD-006:** COOL button SHALL decrease target by 1°C (min 20°C)
+- **RE-WD-007:** All temperatures SHALL display as integers (no decimal places)
+- **RE-WD-008:** LED SHALL provide visual feedback for button presses (300ms blink)
+- **RE-WD-009:** LED SHALL show heartbeat (100ms blink every 3s) when idle
+- **RE-WD-010:** Button GPIO SHALL output 120ms LOW pulse measurable on oscilloscope
 
 ---
 
@@ -748,6 +835,19 @@ VL260_DisplayState getState()
    - Zero compilation errors (warnings acceptable)
    - Zero linking errors
    - Firmware size tracking (currently 281 KB / 1044 KB available)
+
+3. **Functional Testing Requirement** ⚠️ **MANDATORY**
+   - **After EVERY code change**, both NEW and EXISTING functionality MUST be tested
+   - **New features:** Verify the new functionality works as specified
+   - **Existing features:** Verify no regression - all previously working features still work
+   - **Test methods:**
+     - Manual testing via Serial Monitor for serial commands
+     - Web interface testing for WebDashboard features
+     - Oscilloscope verification for GPIO signals
+     - Button press verification (all buttons must respond)
+     - Temperature display verification (correct format and values)
+   - **Exception:** Testing may ONLY be skipped if explicitly stated "do not test"
+   - **Consequence:** Untested code changes are considered incomplete and SHALL NOT be committed
    - Build must complete in <10 seconds
 
 3. **Hardware Validation (if ESP connected)**

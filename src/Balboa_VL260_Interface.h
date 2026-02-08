@@ -45,6 +45,10 @@ struct VL260_DisplayState {
     // New: Frame validation and stability
     bool frameValid;
     uint8_t frameStability;
+    
+    // Manual temperature management (when spa not connected)
+    int manualTargetTemp;      // Default 26°C, Range 20-40°C
+    bool temperatureFromSpa;   // true wenn Temperatur von Spa-Datenleitung empfangen
 };
 
 /* ================= Klasse ================= */
@@ -76,6 +80,17 @@ public:
     bool jetsOn() const;
     bool lightOn() const;
     bool heaterOn() const;
+    
+    /* --- Manual Temperature Management (when spa not connected) --- */
+    int getManualTargetTemperature() const;        // Get manually set target (20-40°C)
+    void setManualTargetTemperature(int temp);     // Set target (clamped 20-40°C)
+    bool increaseTargetTemp();                     // +1°C, returns false if max reached
+    bool decreaseTargetTemp();                     // -1°C, returns false if min reached
+    bool isTemperatureFromSpa() const;             // true wenn vom Spa empfangen
+    
+    /* --- Utility Methods --- */
+    String modeToString() const;                   // Convert current mode to String
+    static String modeToString(SpaMode mode);      // Convert any mode to String
 
     /* --- Change Detection Callbacks (Phase 12) --- */
     typedef std::function<void(bool)> BinaryStateCallback;
@@ -89,6 +104,7 @@ public:
     void onTemperatureChanged(TemperatureCallback callback);
     void onStatusMessageChanged(StringCallback callback);
     void onModeChanged(std::function<void(SpaMode)> callback);
+    void onManualTargetTempChanged(std::function<void(int)> callback);  // NEW: Manual temp changed
 
     /* --- MQTT Publishing Framework (Phase 12) --- */
     // Enable/disable automatic MQTT publishing
@@ -113,6 +129,11 @@ public:
     void changeMode();         // Change spa mode: Warm then Light button
     void nextSpaMode();
     bool setSpaMode(SpaMode target);
+    
+    // Convenience methods for setting specific modes
+    bool setEco();             // Set mode to ECO
+    bool setStandard();        // Set mode to STANDARD
+    bool setSleep();           // Set mode to SLEEP
 
 private:
     /* Callbacks for state changes */
@@ -122,6 +143,7 @@ private:
     TemperatureCallback tempChangedCallback = nullptr;
     StringCallback statusChangedCallback = nullptr;
     std::function<void(SpaMode)> modeChangedCallback = nullptr;
+    std::function<void(int)> manualTargetTempChangedCallback = nullptr;  // NEW
 
     /* MQTT Configuration */
     bool mqttEnabled = false;

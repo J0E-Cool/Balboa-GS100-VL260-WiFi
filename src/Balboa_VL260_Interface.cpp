@@ -39,6 +39,8 @@ BalboaVL260_Interface::BalboaVL260_Interface(
     state.inSetMode = false;
     state.frameValid = false;
     state.frameStability = 0;
+    state.manualTargetTemp = 26;       // Default 26°C
+    state.temperatureFromSpa = false;  // Start ohne Spa-Verbindung
 
     instance = this;
 }
@@ -49,10 +51,10 @@ void BalboaVL260_Interface::begin() {
     pinMode(clkPin, INPUT);
     pinMode(dataPin, INPUT);
 
-    pinMode(btnWarmPin, INPUT);
-    pinMode(btnCoolPin, INPUT);
-    pinMode(btnLightPin, INPUT);
-    pinMode(btnJetsPin, INPUT);
+    pinMode(btnWarmPin, INPUT_PULLUP);
+    pinMode(btnCoolPin, INPUT_PULLUP);
+    pinMode(btnLightPin, INPUT_PULLUP);
+    pinMode(btnJetsPin, INPUT_PULLUP);
 
     attachInterrupt(digitalPinToInterrupt(clkPin), clockISR, RISING);
 }
@@ -187,6 +189,7 @@ void BalboaVL260_Interface::decodeFrame() {
         if (updateStability(candidateTemp, lastCandidateTemp, tempStability)) {
             state.lastTemperature = candidateTemp;
             state.temperatureValid = true;
+            state.temperatureFromSpa = true;  // Mark that we received temperature from spa
         }
     } else {
         state.temperatureValid = false;
@@ -360,9 +363,13 @@ void BalboaVL260_Interface::pressButton(uint8_t pin, uint16_t ms) {
     while (inFrame && millis() - start < 500) delay(1);
 
     pinMode(pin, OUTPUT);
-    digitalWrite(pin, LOW);
-    delay(ms);
-    pinMode(pin, INPUT);
+    digitalWrite(pin, HIGH);  // Sicherstellen: Pin ist HIGH
+    delay(5);                 // Kurz warten
+    digitalWrite(pin, LOW);   // Button-Puls: LOW
+    delay(ms);                // 120ms LOW
+    digitalWrite(pin, HIGH);  // Zurück auf HIGH
+    delay(5);                 // Kurz warten
+    pinMode(pin, INPUT_PULLUP); // Zurück auf Eingang mit Pull-up
 }
 
 void BalboaVL260_Interface::pressWarm()  { pressButton(btnWarmPin); }
@@ -417,14 +424,67 @@ void BalboaVL260_Interface::nextSpaMode() {
 }
 
 bool BalboaVL260_Interface::setSpaMode(SpaMode target) {
-    if (state.spaMode == MODE_UNKNOWN) return false;
-
-    for (int i = 0; i < 3; i++) {
-        if (state.spaMode == target) return true;
-        nextSpaMode();
-        delay(1200);
+    if (state.spaMode == MODE_UNKNOWN) {
+        if (debugEnabled) Serial.println("[setSpaMode] Fehler: Spa-Modus unbekannt");
+        return false;
     }
-    return false;
+    
+    if (state.spaMode == target) {
+        if (debugEnabled) Serial.println("[setSpaMode] Bereits im Ziel-Modus");
+        return true;
+    }
+    
+    // Calculate steps needed based on cycle: ECO -> SLEEP -> STANDARD -> ECO
+    int stepsNeeded = 0;
+    SpaMode current = state.spaMode;
+    
+    // Find shortest path in the cycle
+    if (current == MODE_ECO) {
+        if (target == MODE_SLEEP) stepsNeeded = 1;
+        else if (target == MODE_STANDARD) stepsNeeded = 2;
+    }
+    else if (current == MODE_SLEEP) {
+        if (target == MODE_STANDARD) stepsNeeded = 1;
+        else if (target == MODE_ECO) stepsNeeded = 2;
+    }
+    else if (current == MODE_STANDARD) {
+        if (target == MODE_ECO) stepsNeeded = 1;
+        else if (target == MODE_SLEEP) stepsNeeded = 2;
+    }
+    
+    if (debugEnabled) {
+        Serial.println("[setSpaMode] " + modeToString(current) + " -> " + modeToString(target) + 
+                       " (" + String(stepsNeeded) + " Schritte)");
+    }
+    
+    // Send the required number of mode change commands
+    // CRITICAL: We cannot verify the mode change in blocking code because
+    // main loop() needs to run to process incoming frames and update state.spaMode
+    // Solution: Send commands optimistically and rely on frame callbacks for confirmation
+    for (int i = 0; i < stepsNeeded; i++) {
+        nextSpaMode();
+        delay(200);  // Short delay between commands for spa to register each press
+    }
+    
+    // Return optimistic success - actual mode will be confirmed via frame callbacks
+    // The UI will update automatically when the next display frame is received
+    return true;
+}
+
+/* Convenience methods for mode setting */
+bool BalboaVL260_Interface::setEco() {
+    if (debugEnabled) Serial.println("[Mode] Setze ECO Modus...");
+    return setSpaMode(MODE_ECO);
+}
+
+bool BalboaVL260_Interface::setStandard() {
+    if (debugEnabled) Serial.println("[Mode] Setze STANDARD Modus...");
+    return setSpaMode(MODE_STANDARD);
+}
+
+bool BalboaVL260_Interface::setSleep() {
+    if (debugEnabled) Serial.println("[Mode] Setze SLEEP Modus...");
+    return setSpaMode(MODE_SLEEP);
 }
 
 /* ============ Priority 1: Frame Validation ============ */
@@ -573,6 +633,64 @@ bool BalboaVL260_Interface::jetsOn() const { return state.jets; }
 bool BalboaVL260_Interface::lightOn() const { return state.light; }
 bool BalboaVL260_Interface::heaterOn() const { return state.heater; }
 
+/* ============ Manual Temperature Management ============ */
+
+int BalboaVL260_Interface::getManualTargetTemperature() const {
+    return state.manualTargetTemp;
+}
+
+void BalboaVL260_Interface::setManualTargetTemperature(int temp) {
+    // Clamp to valid range (20-40°C)
+    if (temp < 20) temp = 20;
+    if (temp > 40) temp = 40;
+    
+    if (state.manualTargetTemp != temp) {
+        state.manualTargetTemp = temp;
+        if (debugEnabled) {
+            Serial.println("[ManualTemp] Zieltemperatur gesetzt: " + String(temp) + "°C");
+        }
+        // Trigger callback
+        if (manualTargetTempChangedCallback) {
+            manualTargetTempChangedCallback(temp);
+        }
+    }
+}
+
+bool BalboaVL260_Interface::increaseTargetTemp() {
+    if (state.manualTargetTemp >= 40) {
+        return false;  // Already at max
+    }
+    setManualTargetTemperature(state.manualTargetTemp + 1);
+    return true;
+}
+
+bool BalboaVL260_Interface::decreaseTargetTemp() {
+    if (state.manualTargetTemp <= 20) {
+        return false;  // Already at min
+    }
+    setManualTargetTemperature(state.manualTargetTemp - 1);
+    return true;
+}
+
+bool BalboaVL260_Interface::isTemperatureFromSpa() const {
+    return state.temperatureFromSpa;
+}
+
+/* ============ Utility Methods ============ */
+
+String BalboaVL260_Interface::modeToString() const {
+    return modeToString(state.spaMode);
+}
+
+String BalboaVL260_Interface::modeToString(SpaMode mode) {
+    switch(mode) {
+        case MODE_ECO: return "ECO";
+        case MODE_STANDARD: return "STANDARD";
+        case MODE_SLEEP: return "SLEEP";
+        default: return "UNBEKANNT";
+    }
+}
+
 /* ============ Change Detection Callbacks ============ */
 
 void BalboaVL260_Interface::onLightStateChanged(BinaryStateCallback callback) {
@@ -597,6 +715,10 @@ void BalboaVL260_Interface::onStatusMessageChanged(StringCallback callback) {
 
 void BalboaVL260_Interface::onModeChanged(std::function<void(SpaMode)> callback) {
     modeChangedCallback = callback;
+}
+
+void BalboaVL260_Interface::onManualTargetTempChanged(std::function<void(int)> callback) {
+    manualTargetTempChangedCallback = callback;
 }
 
 void BalboaVL260_Interface::invokeCallback(BinaryStateCallback& cb, bool newValue) {
