@@ -7,6 +7,7 @@
 |----------|---------|------|----------|--------------|
 | **CLK**  | D5 | GPIO14 | Input  | Clock-Signal vom Display (ISR) |
 | **DATA** | D6 | GPIO12 | Input  | Daten vom Display lesen |
+| **Status LED** | D4 | GPIO2 | Output |Blaue LED (invertiert) |
 
 ### Button-Simulation Pins (120ms HIGH-Puls via Optokoppler)
 | Button | ESP Pin | GPIO | Beschreibung |
@@ -15,11 +16,10 @@
 | **COOL**  | D0 | GPIO16 | Temperatur senken |
 | **LIGHT** | D1 | GPIO5  | Beleuchtung umschalten |
 | **JETS**  | D2 | GPIO4  | Pumpe umschalten |
-| Funktion | ESP Pin | GPIO | Beschreibung |
 |----------|---------|------|--------------|
-| **Status LED** | D4 | GPIO2 | Blaue LED (invertiert) |
 
-## LED-Verhalten
+
+## Status LED-Verhalten (ESP Board)
 
 ### Heartbeat (System läuft)
 - **Intervall:** Alle 3 Sekunden
@@ -62,15 +62,17 @@
 
 ```
          ESP8266 Wemos D1 mini
-         
-    RST  o                    o TX  (GPIO1)
-    A0   o                    o RX  (GPIO3)
-    D0   o  (GPIO16) → COOL  o D1  (GPIO5)  → LIGHT
-    D2   o  (GPIO4)  → JETS  o D3  (GPIO0)
-    D4   o  (GPIO2) LED       o D5  (GPIO14) → CLK
-    GND  o                    o D6  (GPIO12) → DATA
-    5V   o                    o D7  (GPIO13) → WARM
-    3V3  o                    o D8  (GPIO15) [NICHT BENUTZT - Pull-down!]
+         (USB-Stecker unten, Vorderseite)
+
+    TX   o  (GPIO1)           o GND
+    RX   o  (GPIO3)           o 5V
+    D1   o  (GPIO5)  → LIGHT o 3V3
+    D2   o  (GPIO4)  → JETS  o RST
+    D3   o  (GPIO0)           o A0
+    D4   o  (GPIO2) LED        o D0  (GPIO16) → COOL
+    D5   o  (GPIO14) → CLK   o D7  (GPIO13) → WARM
+    D6   o  (GPIO12) → DATA  o D8  (GPIO15) [NICHT BENUTZT - Pull-down!]
+                   [USB]
 ```
 
 ## WebDashboard
@@ -130,7 +132,7 @@ curl http://192.168.178.195/api/status
 ## Notizen
 
 - **LED invertiert:** LOW = an, HIGH = aus
-- **Buttons aktiv-LOW:** Normalerweise HIGH, beim Drücken 120ms LOW
+- **Buttons aktiv-HIGH:** Ruhezustand OUTPUT LOW, beim Drücken 120ms HIGH (via Optokoppler)
 - **D0 (GPIO16):** Für digitale Ausgänge geeignet (COOL Button)
 - **D8 (GPIO15):** NICHT VERWENDEN - Pull-Down-Widerstand, nur ~1V Ausgangsspannung!
 - **WiFi:** Automatische Verbindung zu "Julias WLAN-Netzwerk"
