@@ -295,7 +295,35 @@ T0-350ms: Home Assistant updated via MQTT
 - **Method:** GPIO pin held HIGH for ~120ms (idle = OUTPUT LOW, press = OUTPUT HIGH via optocoupler → spa PCB sees 5V); pin stays OUTPUT throughout
 - **Debounce:** Hardware handles (spa controller side)
 
-#### Requirement FB-006: Remote Light Control
+#### Requirement FB-008: Continuous Temperature Hold (Long-Press)
+- **Description:** System SHALL support continuous GPIO hold for WARM/COOL buttons to enable sustained temperature adjustment without repeated API calls
+- **Trigger:** Web UI `mousedown` / `touchstart` on WARM or COOL button
+- **Release:** Web UI `mouseup`, `mouselete`, `touchend`, or `touchcancel` on same button
+- **GPIO Behavior:**
+  - `holdWarm(true)` / `holdCool(true)`: GPIO set to OUTPUT HIGH immediately (waits for active frame to finish, max 500ms)
+  - `holdWarm(false)` / `holdCool(false)`: GPIO set to OUTPUT LOW
+  - Pin remains OUTPUT throughout; no mode change on hold or release
+- **Safety Auto-Release:** If `holdWarm(false)` / `holdCool(false)` is never called (e.g. network loss), system automatically releases after **10 seconds** in `loop()`
+- **Manual Target Temperature:** When spa not connected (`isTemperatureFromSpa() == false`), `increaseTargetTemp()` / `decreaseTargetTemp()` is called once at hold-start
+- **API:**
+  - `void holdWarm(bool hold)` - Hold WARM button (true=press, false=release)
+  - `void holdCool(bool hold)` - Hold COOL button (true=press, false=release)
+- **Web Endpoints:**
+  - `POST /api/button/warm/hold` → `holdWarm(true)`
+  - `POST /api/button/warm/release` → `holdWarm(false)`
+  - `POST /api/button/cool/hold` → `holdCool(true)`
+  - `POST /api/button/cool/release` → `holdCool(false)`
+- **Example:**
+  ```
+  User holds WARM button in browser:
+  → mousedown → POST /api/button/warm/hold → GPIO13 HIGH
+  → (user holds 3 seconds)
+  → mouseup   → POST /api/button/warm/release → GPIO13 LOW
+
+  Network loss during hold:
+  → holdWarm(true) called, timer starts
+  → after 10s: loop() auto-releases → GPIO13 LOW
+  ```
 - **Description:** System SHALL provide remote control for spa illumination (Scenario 2: Remote Control Paradigm)
 - **Control:** Toggle on/off via "Light" button press
 - **Behavior:**
@@ -368,6 +396,7 @@ T0-350ms: Home Assistant updated via MQTT
 - **Default Duration:** 120ms per button press
 - **Inter-press Delay:** Configurable (500ms for temperature changes, 500ms minimum for Jets)
 - **Mode Change Delay:** 1200ms between mode cycle attempts
+- **Hold Auto-Release Timeout:** 10 seconds (safety: GPIO forced LOW if release signal never received)
 - **Safety Note:** Rapid button sequences may not register; minimum 500ms between presses recommended
 
 ---
@@ -749,6 +778,11 @@ VL260_DisplayState getState()
 - **LIGHT Button:** D1 (GPIO5) - Light toggle button simulation
 - **JETS Button:** D2 (GPIO4) - Jets toggle button simulation
 - **LED Status:** D4 (GPIO2) - Status LED (built-in LED, inverted logic)
+
+**Button GPIO Logic:**
+- **Idle state:** OUTPUT LOW (optocoupler off → spa PCB sees GND = button not pressed)
+- **Pressed state:** OUTPUT HIGH (optocoupler on → spa PCB sees 5V = button pressed)
+- **Pins stay OUTPUT** at all times; never switched to INPUT
 
 **Pin Selection Notes:**
 - GPIO15 (D8) avoided: Has internal pull-down resistor, only ~1V output instead of 3.3V
