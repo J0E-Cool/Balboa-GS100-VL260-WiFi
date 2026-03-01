@@ -62,7 +62,7 @@
 
 ```
          ESP8266 Wemos D1 mini
-                [USB]
+              [ Antenne ]
 
     RST  o                    o TX  (GPIO1)
     A0   o                    o RX  (GPIO3)
@@ -72,6 +72,7 @@
     D7   o  (GPIO13) → WARM  o D4  (GPIO2)  LED
     D8   o  (GPIO15) [!PD]   o GND
     3V3  o                    o 5V
+                 [USB]
 ```
 `[!PD]` = 10k Pull-down – NICHT für Button-Ausgabe verwenden!
 
