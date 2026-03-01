@@ -88,6 +88,11 @@ void setup() {
             spa.pressWarm();
             Serial.println("[WARM] Taste gedrückt");
         } else if (btn == "WARM_HOLD") {
+            // Zieltemperatur beim Halten erhöhen (einmalig beim Drücken)
+            if (!spa.isTemperatureFromSpa()) {
+                if (!spa.increaseTargetTemp())
+                    Serial.println("[WARM] Maximum erreicht (40°C)");
+            }
             spa.holdWarm(true);
             Serial.println("[WARM] Gehalten");
         } else if (btn == "WARM_RELEASE") {
@@ -102,6 +107,11 @@ void setup() {
             spa.pressCool();
             Serial.println("[COOL] Taste gedrückt");
         } else if (btn == "COOL_HOLD") {
+            // Zieltemperatur beim Halten verringern (einmalig beim Drücken)
+            if (!spa.isTemperatureFromSpa()) {
+                if (!spa.decreaseTargetTemp())
+                    Serial.println("[COOL] Minimum erreicht (20°C)");
+            }
             spa.holdCool(true);
             Serial.println("[COOL] Gehalten");
         } else if (btn == "COOL_RELEASE") {
