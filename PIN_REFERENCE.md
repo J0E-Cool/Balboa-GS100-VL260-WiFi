@@ -62,18 +62,18 @@
 
 ```
          ESP8266 Wemos D1 mini
-         (USB-Stecker unten, Vorderseite)
+                [USB]
 
-    TX   o  (GPIO1)           o GND
-    RX   o  (GPIO3)           o 5V
-    D1   o  (GPIO5)  → LIGHT o 3V3
-    D2   o  (GPIO4)  → JETS  o RST
-    D3   o  (GPIO0)           o A0
-    D4   o  (GPIO2) LED        o D0  (GPIO16) → COOL
-    D5   o  (GPIO14) → CLK   o D7  (GPIO13) → WARM
-    D6   o  (GPIO12) → DATA  o D8  (GPIO15) [NICHT BENUTZT - Pull-down!]
-                   [USB]
+    RST  o                    o TX  (GPIO1)
+    A0   o                    o RX  (GPIO3)
+    D0   o  (GPIO16) → COOL  o D1  (GPIO5)  → LIGHT
+    D5   o  (GPIO14) → CLK   o D2  (GPIO4)  → JETS
+    D6   o  (GPIO12) → DATA  o D3  (GPIO0)
+    D7   o  (GPIO13) → WARM  o D4  (GPIO2)  LED
+    D8   o  (GPIO15) [!PD]   o GND
+    3V3  o                    o 5V
 ```
+`[!PD]` = 10k Pull-down – NICHT für Button-Ausgabe verwenden!
 
 ## WebDashboard
 
