@@ -5,14 +5,16 @@
 ### Spa-Interface Pins
 | Funktion | ESP Pin | GPIO | Richtung | Beschreibung |
 |----------|---------|------|----------|--------------|
-| **CLK** | D5 | GPIO14 | Output | Clock-Signal zum Display |
-| **DATA** | D6 | GPIO12 | Input | Daten vom Display lesen |
+| **CLK**  | D5 | GPIO14 | Input  | Clock-Signal vom Display (ISR) |
+| **DATA** | D6 | GPIO12 | Input  | Daten vom Display lesen |
 
-### Button-Simulation Pins (120ms LOW-Pulse)
+### Button-Simulation Pins (120ms HIGH-Puls via Optokoppler)
 | Button | ESP Pin | GPIO | Beschreibung |
 |--------|---------|------|--------------|
-| **WARM** | D7 | GPIO13 | Temperatur erhöhen |
-| **COOL** | D0 | GPIO16 | Temperatur senken |
+| **WARM**  | D7 | GPIO13 | Temperatur erhöhen |
+| **COOL**  | D0 | GPIO16 | Temperatur senken |
+| **LIGHT** | D1 | GPIO5  | Beleuchtung umschalten |
+| **JETS**  | D2 | GPIO4  | Pumpe umschalten |
 | Funktion | ESP Pin | GPIO | Beschreibung |
 |----------|---------|------|--------------|
 | **Status LED** | D4 | GPIO2 | Blaue LED (invertiert) |
@@ -32,9 +34,9 @@
 ## Signale (für Oszilloskop-Messungen)
 
 ### Button-Pulse
-- **Normal:** HIGH (3.3V)
-- **Aktiv:** LOW (0V) für 120ms
-- **Trigger:** Fallende Flanke
+- **Ruhezustand:** LOW (0V) – Optokoppler aus → PCB sieht GND (Taste nicht gedrückt)
+- **Aktiv:** HIGH (3.3V) für 120ms – Optokoppler an → PCB sieht 5V (Taste gedrückt)
+- **Trigger:** Steigende Flanke
 - **Oszilloskop:** 50 ms/Div, 1V/Div
 
 ### Beispiel - WARM Button Test:
@@ -42,7 +44,7 @@
 2. Trigger: Fallende Flanke bei 1.5V
 3. Browser: http://192.168.178.195
 4. Klick auf 🔥 WARM
-5. Erwartung: 120ms LOW-Puls + LED blinkt 300ms
+5. Erwartung: 120ms HIGH-Puls + LED blinkt 300ms
 
 ## Stromversorgung
 

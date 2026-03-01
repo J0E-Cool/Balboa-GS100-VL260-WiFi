@@ -292,7 +292,7 @@ T0-350ms: Home Assistant updated via MQTT
   - Cool (Temperature Down)
   - Light (Toggle light)
   - Jets (Toggle jets pump)
-- **Method:** GPIO pin held LOW for ~120ms, then returned to INPUT
+- **Method:** GPIO pin held HIGH for ~120ms (idle = OUTPUT LOW, press = OUTPUT HIGH via optocoupler → spa PCB sees 5V); pin stays OUTPUT throughout
 - **Debounce:** Hardware handles (spa controller side)
 
 #### Requirement FB-006: Remote Light Control
@@ -742,7 +742,7 @@ VL260_DisplayState getState()
 - **Auto-refresh:** 2-second interval for status updates
 
 **Pin Configuration:**
-- **CLK:** D5 (GPIO14) - Clock signal to spa display
+- **CLK:** D5 (GPIO14) - Clock signal from spa display (INPUT, interrupt-driven)
 - **DATA:** D6 (GPIO12) - Data signal from spa display
 - **WARM Button:** D7 (GPIO13) - Temperature increase / Warm button simulation
 - **COOL Button:** D0 (GPIO16) - Temperature decrease / Cool button simulation (changed from D8 due to GPIO15 pull-down)
