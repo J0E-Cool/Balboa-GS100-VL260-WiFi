@@ -126,6 +126,10 @@ public:
     void pressLight();
     void pressJets();
 
+    // Long-press / Hold: Hält den GPIO-Pin HIGH bis holdXxx(false) oder Timeout
+    void holdWarm(bool hold);   // Warm-Taste halten (kontinuierliche Temp.-Erhöhung)
+    void holdCool(bool hold);   // Cool-Taste halten (kontinuierliche Temp.-Absenkung)
+
     void changeMode();         // Change spa mode: Warm then Light button
     void nextSpaMode();
     bool setSpaMode(SpaMode target);
@@ -213,6 +217,15 @@ private:
     uint32_t lastZeroSeenTime = 0;
     int16_t setTempCandidate = -1;
     static constexpr uint32_t SET_MODE_TIMEOUT_MS = 2000;  // Exit set mode if no 0x00 for 2s
+    
+    // Hold state (long-press for WARM/COOL)
+    // Idle:  GPIO OUTPUT LOW  (Optokoppler aus  → PCB sieht GND = Taste nicht gedrückt)
+    // Press: GPIO OUTPUT HIGH (Optokoppler an   → PCB sieht 5V = Taste gedrückt)
+    bool holdWarmActive = false;
+    bool holdCoolActive = false;
+    uint32_t holdWarmStartTime = 0;
+    uint32_t holdCoolStartTime = 0;
+    static constexpr uint32_t BUTTON_HOLD_TIMEOUT_MS = 10000;  // 10s Sicherheits-Auto-Release
     
     // Mode change tracking (Warm then Light sequence)
     bool modeChangeWarmPressed = false;

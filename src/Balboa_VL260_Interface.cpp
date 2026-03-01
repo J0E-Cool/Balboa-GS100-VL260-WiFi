@@ -51,10 +51,12 @@ void BalboaVL260_Interface::begin() {
     pinMode(clkPin, INPUT);
     pinMode(dataPin, INPUT);
 
-    pinMode(btnWarmPin, INPUT_PULLUP);
-    pinMode(btnCoolPin, INPUT_PULLUP);
-    pinMode(btnLightPin, INPUT_PULLUP);
-    pinMode(btnJetsPin, INPUT_PULLUP);
+    // Button-Pins: OUTPUT LOW = Ruhezustand (Optokoppler aus → PCB sieht GND = Taste nicht gedrückt)
+    // Taste drücken = OUTPUT HIGH (Optokoppler an → PCB sieht 5V = Taste gedrückt)
+    pinMode(btnWarmPin,  OUTPUT);  digitalWrite(btnWarmPin,  LOW);
+    pinMode(btnCoolPin,  OUTPUT);  digitalWrite(btnCoolPin,  LOW);
+    pinMode(btnLightPin, OUTPUT);  digitalWrite(btnLightPin, LOW);
+    pinMode(btnJetsPin,  OUTPUT);  digitalWrite(btnJetsPin,  LOW);
 
     attachInterrupt(digitalPinToInterrupt(clkPin), clockISR, RISING);
 }
@@ -66,6 +68,17 @@ void BalboaVL260_Interface::loop() {
         decodeFrame();
         frameReady = false;
         attachInterrupt(digitalPinToInterrupt(clkPin), clockISR, RISING);
+    }
+
+    // Hold-Timeout: Sicherheits-Auto-Release nach BUTTON_HOLD_TIMEOUT_MS
+    uint32_t now = millis();
+    if (holdWarmActive && (now - holdWarmStartTime >= BUTTON_HOLD_TIMEOUT_MS)) {
+        holdWarm(false);
+        if (debugEnabled) Serial.println("[Hold] WARM Auto-Release (Timeout)");
+    }
+    if (holdCoolActive && (now - holdCoolStartTime >= BUTTON_HOLD_TIMEOUT_MS)) {
+        holdCool(false);
+        if (debugEnabled) Serial.println("[Hold] COOL Auto-Release (Timeout)");
     }
 }
 
@@ -359,23 +372,53 @@ void BalboaVL260_Interface::detectStatusMessage(const String& txt) {
 /* ============ Button Handling ============ */
 
 void BalboaVL260_Interface::pressButton(uint8_t pin, uint16_t ms) {
+    // Warte auf Ende des laufenden Frames (max. 500ms), damit kein Datenverlust passiert
     uint32_t start = millis();
     while (inFrame && millis() - start < 500) delay(1);
 
-    pinMode(pin, OUTPUT);
-    digitalWrite(pin, HIGH);  // Sicherstellen: Pin ist HIGH
-    delay(5);                 // Kurz warten
-    digitalWrite(pin, LOW);   // Button-Puls: LOW
-    delay(ms);                // 120ms LOW
-    digitalWrite(pin, HIGH);  // Zurück auf HIGH
-    delay(5);                 // Kurz warten
-    pinMode(pin, INPUT_PULLUP); // Zurück auf Eingang mit Pull-up
+    // HIGH = Taste gedrückt (Optokoppler aktiv → PCB sieht 5V)
+    digitalWrite(pin, HIGH);
+    delay(ms);              // Standard 120ms gedrückt halten
+    // LOW = Ruhezustand (Optokoppler aus → PCB sieht GND)
+    digitalWrite(pin, LOW);
+    // Kein pinMode-Wechsel nötig: Pins bleiben dauerhaft OUTPUT (gesetzt in begin())
 }
 
 void BalboaVL260_Interface::pressWarm()  { pressButton(btnWarmPin); }
 void BalboaVL260_Interface::pressCool()  { pressButton(btnCoolPin); }
 void BalboaVL260_Interface::pressLight() { pressButton(btnLightPin); }
 void BalboaVL260_Interface::pressJets()  { pressButton(btnJetsPin); }
+
+void BalboaVL260_Interface::holdWarm(bool hold) {
+    if (hold == holdWarmActive) return;  // Keine Änderung
+    holdWarmActive = hold;
+    if (hold) {
+        holdWarmStartTime = millis();
+        // Warte auf Frameende, bevor GPIO gesetzt wird
+        uint32_t start = millis();
+        while (inFrame && millis() - start < 500) delay(1);
+        digitalWrite(btnWarmPin, HIGH);  // Taste halten: HIGH
+        if (debugEnabled) Serial.println("[Hold] WARM gehalten (HIGH)");
+    } else {
+        digitalWrite(btnWarmPin, LOW);   // Taste loslassen: LOW
+        if (debugEnabled) Serial.println("[Hold] WARM losgelassen (LOW)");
+    }
+}
+
+void BalboaVL260_Interface::holdCool(bool hold) {
+    if (hold == holdCoolActive) return;  // Keine Änderung
+    holdCoolActive = hold;
+    if (hold) {
+        holdCoolStartTime = millis();
+        uint32_t start = millis();
+        while (inFrame && millis() - start < 500) delay(1);
+        digitalWrite(btnCoolPin, HIGH);  // Taste halten: HIGH
+        if (debugEnabled) Serial.println("[Hold] COOL gehalten (HIGH)");
+    } else {
+        digitalWrite(btnCoolPin, LOW);   // Taste loslassen: LOW
+        if (debugEnabled) Serial.println("[Hold] COOL losgelassen (LOW)");
+    }
+}
 
 /* ============ Modus-Umschaltung ============ */
 /* Mode change sequence: Press Warm, then Light within 1 second */

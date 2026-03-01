@@ -10,10 +10,14 @@ BalboaWebDashboard::BalboaWebDashboard(uint16_t port) : server(port) {
 void BalboaWebDashboard::begin() {
     server.on("/", [this]() { handleRoot(); });
     server.on("/api/status", [this]() { handleStatus(); });
-    server.on("/api/button/warm", [this]() { handleButtonPress("WARM"); });
-    server.on("/api/button/cool", [this]() { handleButtonPress("COOL"); });
-    server.on("/api/button/light", [this]() { handleButtonPress("LIGHT"); });
-    server.on("/api/button/jets", [this]() { handleButtonPress("JETS"); });
+    server.on("/api/button/warm",         [this]() { handleButtonPress("WARM"); });
+    server.on("/api/button/cool",         [this]() { handleButtonPress("COOL"); });
+    server.on("/api/button/warm/hold",    [this]() { handleButtonPress("WARM_HOLD"); });
+    server.on("/api/button/warm/release", [this]() { handleButtonPress("WARM_RELEASE"); });
+    server.on("/api/button/cool/hold",    [this]() { handleButtonPress("COOL_HOLD"); });
+    server.on("/api/button/cool/release", [this]() { handleButtonPress("COOL_RELEASE"); });
+    server.on("/api/button/light",        [this]() { handleButtonPress("LIGHT"); });
+    server.on("/api/button/jets",         [this]() { handleButtonPress("JETS"); });
     server.on("/api/mode/eco", [this]() { handleButtonPress("MODE_ECO"); });
     server.on("/api/mode/standard", [this]() { handleButtonPress("MODE_STANDARD"); });
     server.on("/api/mode/sleep", [this]() { handleButtonPress("MODE_SLEEP"); });
@@ -96,8 +100,14 @@ void BalboaWebDashboard::handleRoot() {
         "<div class='message' id='status-msg'>Bereit</div>"
         "</div>"
         "<div class='buttons'>"
-        "<button class='btn btn-warm' onclick='press(\"warm\")'>🔥 WARM<br><small>Temp +</small></button>"
-        "<button class='btn btn-cool' onclick='press(\"cool\")'>❄️ COOL<br><small>Temp -</small></button><br>"
+        "<button id='btn-warm' class='btn btn-warm'"
+        " onmousedown='holdStart(\"warm\")' onmouseup='holdStop(\"warm\")' onmouseleave='holdStop(\"warm\")'"
+        " ontouchstart='holdStart(\"warm\");event.preventDefault()' ontouchend='holdStop(\"warm\")' ontouchcancel='holdStop(\"warm\")'"
+        " style='touch-action:none'>🔥 WARM<br><small>Halten: Temp +</small></button>"
+        "<button id='btn-cool' class='btn btn-cool'"
+        " onmousedown='holdStart(\"cool\")' onmouseup='holdStop(\"cool\")' onmouseleave='holdStop(\"cool\")'"
+        " ontouchstart='holdStart(\"cool\");event.preventDefault()' ontouchend='holdStop(\"cool\")' ontouchcancel='holdStop(\"cool\")'"
+        " style='touch-action:none'>❄️ COOL<br><small>Halten: Temp -</small></button><br>"
         "<button class='btn btn-light' onclick='press(\"light\")'>💡 LIGHT<br><small>Beleuchtung</small></button>"
         "<button class='btn btn-jets' onclick='press(\"jets\")'>🌀 JETS<br><small>Pumpe</small></button>"
         "</div>"
@@ -114,6 +124,21 @@ void BalboaWebDashboard::handleRoot() {
         ".then(r=>r.text())"
         ".then(d=>{document.getElementById('status-msg').innerText='✓ '+btn.toUpperCase()+' gedrückt';updateStatus();})"
         ".catch(e=>document.getElementById('status-msg').innerText='❌ Fehler: '+e);"
+        "}"
+        "var holdActive={};"
+        "function holdStart(btn){"
+        "if(holdActive[btn])return;"
+        "holdActive[btn]=true;"
+        "var el=document.getElementById('btn-'+btn);"
+        "if(el){el.style.opacity='0.65';el.style.transform='scale(0.95)';}"
+        "fetch('/api/button/'+btn+'/hold',{method:'POST'}).catch(function(){holdActive[btn]=false;});"
+        "}"
+        "function holdStop(btn){"
+        "if(!holdActive[btn])return;"
+        "holdActive[btn]=false;"
+        "var el=document.getElementById('btn-'+btn);"
+        "if(el){el.style.opacity='1';el.style.transform='';}"
+        "fetch('/api/button/'+btn+'/release',{method:'POST'}).then(function(){updateStatus();}).catch(function(e){console.error(e);});"
         "}"        "function setMode(mode){"
         "fetch('/api/mode/'+mode,{method:'POST'})"
         ".then(r=>r.text())"

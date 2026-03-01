@@ -75,72 +75,44 @@ void setup() {
         digitalWrite(PIN_LED, LOW);  // LED on (inverted)
         Serial.println("[LED] Button blink started");
         
-        // DIRECT GPIO TEST - bypass spa interface
+        // Normalize button name to uppercase
         String btn = button;
         btn.toUpperCase();
         
         if (btn == "WARM") {
-            // Increase target temperature using backend
-            if (spa.increaseTargetTemp()) {
-                int newTemp = spa.getManualTargetTemperature();
-                Serial.println("[DEBUG] WARM: Zieltemperatur erhöht auf " + String(newTemp) + "°C");
-            } else {
-                Serial.println("[DEBUG] WARM: Maximum erreicht (40°C)");
+            // Lokalen Zählstand hochzählen, wenn keine Spa-Verbindung besteht
+            if (!spa.isTemperatureFromSpa()) {
+                if (!spa.increaseTargetTemp())
+                    Serial.println("[WARM] Maximum erreicht (40°C)");
             }
-            
-            // Send GPIO pulse
-            Serial.println("[DEBUG] Testing D7 directly...");
-            pinMode(D7, OUTPUT);
-            digitalWrite(D7, HIGH);
-            delay(10);
-            digitalWrite(D7, LOW);
-            delay(120);
-            digitalWrite(D7, HIGH);
-            delay(10);
-            pinMode(D7, INPUT_PULLUP);
-            Serial.println("[DEBUG] D7 test complete");
+            spa.pressWarm();
+            Serial.println("[WARM] Taste gedrückt");
+        } else if (btn == "WARM_HOLD") {
+            spa.holdWarm(true);
+            Serial.println("[WARM] Gehalten");
+        } else if (btn == "WARM_RELEASE") {
+            spa.holdWarm(false);
+            Serial.println("[WARM] Losgelassen");
         } else if (btn == "COOL") {
-            // Decrease target temperature using backend
-            if (spa.decreaseTargetTemp()) {
-                int newTemp = spa.getManualTargetTemperature();
-                Serial.println("[DEBUG] COOL: Zieltemperatur verringert auf " + String(newTemp) + "°C");
-            } else {
-                Serial.println("[DEBUG] COOL: Minimum erreicht (20°C)");
+            // Lokalen Zählstand runterzählen, wenn keine Spa-Verbindung besteht
+            if (!spa.isTemperatureFromSpa()) {
+                if (!spa.decreaseTargetTemp())
+                    Serial.println("[COOL] Minimum erreicht (20°C)");
             }
-            
-            // Send GPIO pulse
-            Serial.println("[DEBUG] Testing D0 directly...");
-            pinMode(D0, OUTPUT);
-            digitalWrite(D0, HIGH);
-            delay(10);
-            digitalWrite(D0, LOW);
-            delay(120);
-            digitalWrite(D0, HIGH);
-            delay(10);
-            pinMode(D0, INPUT_PULLUP);
-            Serial.println("[DEBUG] D0 test complete");
+            spa.pressCool();
+            Serial.println("[COOL] Taste gedrückt");
+        } else if (btn == "COOL_HOLD") {
+            spa.holdCool(true);
+            Serial.println("[COOL] Gehalten");
+        } else if (btn == "COOL_RELEASE") {
+            spa.holdCool(false);
+            Serial.println("[COOL] Losgelassen");
         } else if (btn == "LIGHT") {
-            Serial.println("[DEBUG] Testing D1 directly...");
-            pinMode(D1, OUTPUT);
-            digitalWrite(D1, HIGH);
-            delay(10);
-            digitalWrite(D1, LOW);
-            delay(120);
-            digitalWrite(D1, HIGH);
-            delay(10);
-            pinMode(D1, INPUT_PULLUP);
-            Serial.println("[DEBUG] D1 test complete");
+            spa.pressLight();
+            Serial.println("[LIGHT] Taste gedrückt");
         } else if (btn == "JETS") {
-            Serial.println("[DEBUG] Testing D2 directly...");
-            pinMode(D2, OUTPUT);
-            digitalWrite(D2, HIGH);
-            delay(10);
-            digitalWrite(D2, LOW);
-            delay(120);
-            digitalWrite(D2, HIGH);
-            delay(10);
-            pinMode(D2, INPUT_PULLUP);
-            Serial.println("[DEBUG] D2 test complete");
+            spa.pressJets();
+            Serial.println("[JETS] Taste gedrückt");
         } else if (btn == "MODE_ECO") {
             Serial.println("[MODE] Setze ECO Modus...");
             if (spa.setEco()) {
