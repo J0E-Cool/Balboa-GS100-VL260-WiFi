@@ -72,6 +72,7 @@
     D7   o  (GPIO13) → WARM  o D4  (GPIO2)  LED
     D8   o  (GPIO15) [!PD]   o GND
     3V3  o                    o 5V
+   [RST]                          ← Reset-Taste
                  [USB]
 ```
 `[!PD]` = 10k Pull-down – NICHT für Button-Ausgabe verwenden!
