@@ -178,30 +178,34 @@ void BalboaVL260_Interface::decodeFrame() {
     // This happens when user presses temp button - display shows set temperature with blinking
     // Guard: only track after stable temperature has been established (avoids boot false-positives)
     if (isZeroDisplay && state.temperatureFromSpa) {
-        // Blank display frame
+        // Blank display frame → entering/continuing set mode blink
         lastZeroSeenTime = millis();
-        
-        // If we previously saw a temperature, we're in blinking set mode
+        inSetModeDetected = true;
+        justSawBlank = true;
         if (setTempCandidate >= 0) {
             state.inSetMode = true;
             if (debugEnabled) {
                 Serial.println("[SetMode] Blinking detected (blank frame after temp) - set mode active");
             }
         }
-        inSetModeDetected = true;
     } else if (tempCandidate >= 0 && inSetModeDetected) {
-        // Non-blank temperature frame while in set mode tracking
-        // This is part of the blinking pattern - the spa is showing the target temperature.
-        // Sync back to state.manualTargetTemp so the dashboard always reflects reality.
-        setTempCandidate = tempCandidate;
-        state.inSetMode = true;
-        lastZeroSeenTime = millis();
-        if (setTempCandidate != state.manualTargetTemp) {
-            setManualTargetTemperature(setTempCandidate);  // fires onManualTargetTempChanged
+        // Temperature frame while tracking set mode.
+        // Only read as "target temperature" if it directly follows a blank frame.
+        // Once set mode ends, the spa shows the current temperature without blank frames;
+        // those must NOT overwrite manualTargetTemp.
+        if (justSawBlank) {
+            setTempCandidate = tempCandidate;
+            state.inSetMode = true;
+            if (setTempCandidate != state.manualTargetTemp) {
+                setManualTargetTemperature(setTempCandidate);  // fires onManualTargetTempChanged
+            }
+            if (debugEnabled) {
+                Serial.println("[SetMode] Blinking: Temp=" + String(tempCandidate) + " (alternating with blanks)");
+            }
         }
-        if (debugEnabled) {
-            Serial.println("[SetMode] Blinking: Temp=" + String(tempCandidate) + " (alternating with blanks)");
-        }
+        justSawBlank = false;
+    } else {
+        justSawBlank = false;
     }
     
     // Check if we should exit set mode (no zero/temp alternation for 2 seconds)

@@ -225,6 +225,7 @@ private:
     
     // Set mode tracking (triggered by 0x00 in p2/p3)
     bool inSetModeDetected = false;
+    bool justSawBlank = false;      // true for the single frame after a blank frame
     uint32_t lastZeroSeenTime = 0;
     int16_t setTempCandidate = -1;
     static constexpr uint32_t SET_MODE_TIMEOUT_MS = 2000;  // Exit set mode if no 0x00 for 2s
