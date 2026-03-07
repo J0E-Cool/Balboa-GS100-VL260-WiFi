@@ -161,7 +161,7 @@ void BalboaWebDashboard::handleRoot() {
         ".catch(e=>console.error(e));"
         "}"
         "updateStatus();"
-        "setInterval(updateStatus,2000);"
+        "setInterval(updateStatus,1000);"
         "</script></body></html>";
     
     server.send(200, "text/html", html);

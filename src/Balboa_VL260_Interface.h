@@ -172,7 +172,7 @@ private:
     String lastPublishedDisplayText = "";
     SpaMode lastPublishedMode = MODE_UNKNOWN;
     uint32_t lastMQTTPublishTime = 0;
-    static constexpr uint32_t MQTT_PUBLISH_INTERVAL_MS = 1000;  // Min interval between publishes
+    static constexpr uint32_t MQTT_PUBLISH_INTERVAL_MS = 100;   // Min interval between publishes (low = fast HW→UI sync)
 
     /* Pins */
     uint8_t clkPin;
