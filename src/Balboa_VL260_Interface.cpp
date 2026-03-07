@@ -80,6 +80,27 @@ void BalboaVL260_Interface::loop() {
         lastPulseDiagTime = now;
     }
 
+    // queryCurrentMode() state machine:
+    // Nach dem ersten nextSpaMode()-Press warten wir bis das Display den neuen Modus zeigt.
+    // Sobald state.spaMode bekannt ist, schalten wir wieder zurück zum Original.
+    // Timeout nach 3s falls kein Modus erkannt.
+    if (modeQueryPending) {
+        bool modeDetected = (state.spaMode != MODE_UNKNOWN);
+        bool timedOut = (now - modeQueryStartTime >= 3000);
+        if (modeDetected || timedOut) {
+            modeQueryPending = false;
+            if (modeDetected) {
+                if (debugEnabled)
+                    Serial.println("[Mode] queryCurrentMode: Modus erkannt: " + modeToString(state.spaMode) + " – kehre zurück...");
+                // Wir haben den Modus um 1 weitergeschaltet. Jetzt 2× weiter = zurück zum Original.
+                // (Zyklus hat 3 Modi → +2 = -1 im Kreis)
+                nextSpaMode(); delay(300); nextSpaMode();
+            } else {
+                if (debugEnabled) Serial.println("[Mode] queryCurrentMode: Timeout, Modus unbekannt");
+            }
+        }
+    }
+
     // Hold-Timeout: Sicherheits-Auto-Release nach BUTTON_HOLD_TIMEOUT_MS
     if (holdWarmActive && (now - holdWarmStartTime >= BUTTON_HOLD_TIMEOUT_MS)) {
         holdWarm(false);
@@ -560,6 +581,15 @@ bool BalboaVL260_Interface::setStandard() {
 bool BalboaVL260_Interface::setSleep() {
     if (debugEnabled) Serial.println("[Mode] Setze SLEEP Modus...");
     return setSpaMode(MODE_SLEEP);
+}
+
+void BalboaVL260_Interface::queryCurrentMode() {
+    if (modeQueryPending) return;  // Already running
+    modeBeforeQuery = state.spaMode;
+    modeQueryPending = true;
+    modeQueryStartTime = millis();
+    nextSpaMode();  // Cycle forward once → spa shows the NEW mode on display
+    if (debugEnabled) Serial.println("[Mode] queryCurrentMode: Mode-Taste gedrückt, warte auf Display...");
 }
 
 /* ============ Priority 1: Frame Validation ============ */

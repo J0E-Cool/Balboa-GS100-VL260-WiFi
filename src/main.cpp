@@ -31,11 +31,14 @@ BalboaWebDashboard dashboard(80);
 
 // LED Status
 unsigned long lastHeartbeat = 0;
-const unsigned long HEARTBEAT_INTERVAL = 3000;  // 3s pause
-const unsigned long HEARTBEAT_BLINK = 100;       // 100ms blink (länger als vorher)
+const unsigned long HEARTBEAT_INTERVAL = 3000;
+const unsigned long HEARTBEAT_BLINK = 100;
 bool ledBlinking = false;
 unsigned long ledBlinkStart = 0;
-const unsigned long BUTTON_BLINK_DURATION = 300; // 300ms for button press (deutlich sichtbar)
+const unsigned long BUTTON_BLINK_DURATION = 300;
+
+// Modus-Abfrage beim Start: 5s nach Boot einmalig queryCurrentMode() aufrufen
+bool modeQueryDone = false;
 
 void setup() {
     Serial.begin(115200);
@@ -235,7 +238,14 @@ void loop() {
     
     // Process spa frame data
     spa.loop();
-    
+
+    // Modus-Abfrage beim Start: 5s nach Boot einmalig, sobald Spa-Verbindung steht
+    if (!modeQueryDone && spa.isTemperatureFromSpa() && now >= 5000) {
+        modeQueryDone = true;
+        Serial.println("[System] Starte Modus-Abfrage beim Boot...");
+        spa.queryCurrentMode();
+    }
+
     // Process test mode commands
     testMode.loop();
     

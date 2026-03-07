@@ -92,6 +92,12 @@ public:
     String modeToString() const;                   // Convert current mode to String
     static String modeToString(SpaMode mode);      // Convert any mode to String
 
+    // Trigger one mode-key press to make the spa display the current mode briefly.
+    // The mode is then read from the next frame automatically via detectSpaMode().
+    // After reading, the mode is immediately cycled back to the original.
+    // Safe to call at startup when mode is unknown.
+    void queryCurrentMode();
+
     /* --- Change Detection Callbacks (Phase 12) --- */
     typedef std::function<void(bool)> BinaryStateCallback;
     typedef std::function<void(float)> TemperatureCallback;
@@ -219,6 +225,11 @@ private:
     uint32_t lastZeroSeenTime = 0;
     int16_t setTempCandidate = -1;
     static constexpr uint32_t SET_MODE_TIMEOUT_MS = 2000;  // Exit set mode if no 0x00 for 2s
+
+    // queryCurrentMode() state machine
+    bool modeQueryPending = false;       // true after queryCurrentMode() called
+    SpaMode modeBeforeQuery = MODE_UNKNOWN;  // Mode before we cycled it
+    uint32_t modeQueryStartTime = 0;    // When we sent the first press
     
     // Hold state (long-press for WARM/COOL)
     // Idle:  GPIO OUTPUT LOW  (Optokoppler aus  → PCB sieht GND = Taste nicht gedrückt)
