@@ -125,7 +125,7 @@ void BalboaWebDashboard::handleRoot() {
         "<script>"
         "var targetTemp=26;"
         "function pressTemp(dir){"
-        "targetTemp=Math.min(40,Math.max(20,targetTemp+dir));"
+        "targetTemp=Math.min(40,Math.max(26,targetTemp+dir));"
         "document.getElementById('target').innerText=targetTemp+'°C';"
         "var btn=dir>0?'warm':'cool';"
         "fetch('/api/button/'+btn,{method:'POST'}).then(function(){updateStatus();}).catch(function(e){console.error(e);});"

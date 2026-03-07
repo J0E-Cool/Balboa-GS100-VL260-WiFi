@@ -75,27 +75,37 @@ void BalboaVL260_Interface::loop() {
     if (debugEnabled && (now - lastPulseDiagTime >= 1000)) {
         uint32_t pulses = isrPulseCount;
         isrPulseCount = 0;
-        Serial.printf("[CLK] Pulse/s: %lu  frameReady=%d  bitCounter=%d\n",
+        Serial.printf("[CLK] Pulse/s: %u  frameReady=%d  bitCounter=%d\n",
             pulses, (int)frameReady, (int)bitCounter);
         lastPulseDiagTime = now;
     }
 
     // queryCurrentMode() state machine:
-    // Nach dem ersten nextSpaMode()-Press warten wir bis das Display den neuen Modus zeigt.
-    // Sobald state.spaMode bekannt ist, schalten wir wieder zurück zum Original.
-    // Timeout nach 3s falls kein Modus erkannt.
+    // We pressed COOL+LIGHT once → the spa cycled to the NEXT mode and shows it on display.
+    // From the displayed (next) mode we can derive the PREVIOUS (=actual) mode.
+    // Cycle: ECO → SLEEP → STANDARD → ECO
+    // So if display shows SLEEP, actual mode was ECO etc.
+    // We do NOT cycle back (that caused the LIGHT toggle bug).
+    // Instead we accept being one step forward and record the correct current mode.
     if (modeQueryPending) {
         bool modeDetected = (state.spaMode != MODE_UNKNOWN);
         bool timedOut = (now - modeQueryStartTime >= 3000);
         if (modeDetected || timedOut) {
             modeQueryPending = false;
             if (modeDetected) {
+                // state.spaMode contains the NEXT mode (what the display showed).
+                // Derive the PREVIOUS (actual before our press) mode from the cycle:
+                SpaMode previousMode = MODE_UNKNOWN;
+                if (state.spaMode == MODE_SLEEP)    previousMode = MODE_ECO;      // ECO → SLEEP
+                else if (state.spaMode == MODE_STANDARD) previousMode = MODE_SLEEP; // SLEEP → STANDARD
+                else if (state.spaMode == MODE_ECO)      previousMode = MODE_STANDARD; // STANDARD → ECO
+                
                 if (debugEnabled)
-                    Serial.println("[Mode] queryCurrentMode: Modus erkannt: " + modeToString(state.spaMode) + " – kehre zurück...");
-                // Wir haben den Modus um 1 weitergeschaltet. Jetzt 2× weiter = zurück zum Original.
-                // (Zyklus hat 3 Modi → +2 = -1 im Kreis)
-                // FSD FB-005: 1200ms minimum between mode cycle attempts
-                nextSpaMode(); delay(1200); nextSpaMode();
+                    Serial.println("[Mode] queryCurrentMode: Display zeigt " + modeToString(state.spaMode) + 
+                                   " → vorheriger Modus war " + modeToString(previousMode) +
+                                   " → bleibe bei " + modeToString(state.spaMode));
+                // We keep state.spaMode as-is (the new mode after cycling).
+                // The spa is now in this mode, and that's the truth.
             } else {
                 if (debugEnabled) Serial.println("[Mode] queryCurrentMode: Timeout, Modus unbekannt");
             }
@@ -110,6 +120,13 @@ void BalboaVL260_Interface::loop() {
     if (holdCoolActive && (now - holdCoolStartTime >= BUTTON_HOLD_TIMEOUT_MS)) {
         holdCool(false);
         if (debugEnabled) Serial.println("[Hold] COOL Auto-Release (Timeout)");
+    }
+
+    // Temperature staleness: wenn in ECO/SLEEP idle keine Temp-Frames kommen,
+    // nach 120s temperatureFromSpa zurücksetzen (Display zeigt nur Modus-Text)
+    if (state.temperatureFromSpa && lastStableTempTime > 0 && (now - lastStableTempTime >= TEMP_STALE_TIMEOUT_MS)) {
+        state.temperatureFromSpa = false;
+        if (debugEnabled) Serial.println("[Temp] Keine Temperatur seit 120s → temperatureFromSpa=false");
     }
 }
 
@@ -257,6 +274,7 @@ void BalboaVL260_Interface::decodeFrame() {
             state.lastTemperature = candidateTemp;
             state.temperatureValid = true;
             state.temperatureFromSpa = true;  // Mark that we received temperature from spa
+            lastStableTempTime = millis();     // Reset staleness timer
         }
     } else if (inSetModeDetected) {
         // Reset stability counter so we don't accidentally publish the set-temp value
@@ -364,11 +382,28 @@ void BalboaVL260_Interface::detectSpaMode(const String& t) {
         detected = MODE_SLEEP;
     }
 
-    if (detected != MODE_UNKNOWN && detected != state.spaMode) {
-        state.spaMode = detected;
-        if (debugEnabled) {
-            const char* names[] = {"UNKNOWN", "ECO", "SLEEP", "STANDARD"};
-            Serial.printf("[Mode] Detected: %s\n", names[(int)detected]);
+    if (detected != MODE_UNKNOWN) {
+        // Mode text visible on display → reset passive inference timer
+        lastModeTextSeenTime = millis();
+        passiveModeInferred = false;
+        if (detected != state.spaMode) {
+            state.spaMode = detected;
+            if (debugEnabled) {
+                const char* names[] = {"UNKNOWN", "ECO", "SLEEP", "STANDARD"};
+                Serial.printf("[Mode] Detected: %s\n", names[(int)detected]);
+            }
+        }
+    } else if (state.temperatureFromSpa && !passiveModeInferred && state.spaMode == MODE_UNKNOWN) {
+        // No mode text seen. In STANDARD mode the display only shows temperature.
+        // If we haven't seen any mode text since boot for PASSIVE_STD_TIMEOUT_MS → infer STANDARD.
+        if (lastModeTextSeenTime == 0) {
+            // Never seen mode text; use the time we first got temperature as baseline
+            if (millis() >= PASSIVE_STD_TIMEOUT_MS) {
+                passiveModeInferred = true;
+                state.spaMode = MODE_STANDARD;
+                if (debugEnabled)
+                    Serial.println("[Mode] Passive: kein Modus-Text seit Boot → STANDARD");
+            }
         }
     }
 }
@@ -775,8 +810,8 @@ int BalboaVL260_Interface::getManualTargetTemperature() const {
 }
 
 void BalboaVL260_Interface::setManualTargetTemperature(int temp) {
-    // Clamp to valid range (20-40°C)
-    if (temp < 20) temp = 20;
+    // Clamp to valid range (26-40°C)
+    if (temp < 26) temp = 26;
     if (temp > 40) temp = 40;
     
     if (state.manualTargetTemp != temp) {
@@ -800,7 +835,7 @@ bool BalboaVL260_Interface::increaseTargetTemp() {
 }
 
 bool BalboaVL260_Interface::decreaseTargetTemp() {
-    if (state.manualTargetTemp <= 20) {
+    if (state.manualTargetTemp <= 26) {
         return false;  // Already at min
     }
     setManualTargetTemperature(state.manualTargetTemp - 1);

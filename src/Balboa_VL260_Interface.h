@@ -47,7 +47,7 @@ struct VL260_DisplayState {
     uint8_t frameStability;
     
     // Manual temperature management (when spa not connected)
-    int manualTargetTemp;      // Default 26°C, Range 20-40°C
+    int manualTargetTemp;      // Default 26°C, Range 26-40°C
     bool temperatureFromSpa;   // true wenn Temperatur von Spa-Datenleitung empfangen
 };
 
@@ -82,8 +82,8 @@ public:
     bool heaterOn() const;
     
     /* --- Manual Temperature Management (when spa not connected) --- */
-    int getManualTargetTemperature() const;        // Get manually set target (20-40°C)
-    void setManualTargetTemperature(int temp);     // Set target (clamped 20-40°C)
+    int getManualTargetTemperature() const;        // Get manually set target (26-40°C)
+    void setManualTargetTemperature(int temp);     // Set target (clamped 26-40°C)
     bool increaseTargetTemp();                     // +1°C, returns false if max reached
     bool decreaseTargetTemp();                     // -1°C, returns false if min reached
     bool isTemperatureFromSpa() const;             // true wenn vom Spa empfangen
@@ -234,6 +234,15 @@ private:
     bool modeQueryPending = false;       // true after queryCurrentMode() called
     SpaMode modeBeforeQuery = MODE_UNKNOWN;  // Mode before we cycled it
     uint32_t modeQueryStartTime = 0;    // When we sent the first press
+
+    // Passive mode detection: if only temperature shown for PASSIVE_STD_TIMEOUT_MS → STANDARD
+    uint32_t lastModeTextSeenTime = 0;       // millis() when last mode text (Ec/SL/St) was seen
+    bool passiveModeInferred = false;        // true once STANDARD was inferred by elimination
+    static constexpr uint32_t PASSIVE_STD_TIMEOUT_MS = 30000;  // 30s of only-temp → STANDARD
+
+    // Temperature staleness: reset temperatureFromSpa if no temp frame for a while
+    uint32_t lastStableTempTime = 0;
+    static constexpr uint32_t TEMP_STALE_TIMEOUT_MS = 120000;  // 120s ohne Temp → stale
     
     // Hold state (long-press for WARM/COOL)
     // Idle:  GPIO OUTPUT LOW  (Optokoppler aus  → PCB sieht GND = Taste nicht gedrückt)

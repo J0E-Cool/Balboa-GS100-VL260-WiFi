@@ -37,6 +37,8 @@ bool ledBlinking = false;
 unsigned long ledBlinkStart = 0;
 const unsigned long BUTTON_BLINK_DURATION = 300;
 
+// Passive Modus-Erkennung läuft automatisch in spa.loop()
+
 void setup() {
     Serial.begin(115200);
     delay(500);
@@ -92,7 +94,7 @@ void setup() {
             Serial.println("[WARM] Losgelassen");
         } else if (btn == "COOL") {
             if (!spa.decreaseTargetTemp())
-                Serial.println("[COOL] Minimum erreicht (20°C)");
+                Serial.println("[COOL] Minimum erreicht (26°C)");
             spa.pressCool();
             Serial.println("[COOL] Taste gedrückt");
         } else if (btn == "COOL_HOLD") {
@@ -224,6 +226,13 @@ void loop() {
     
     // Process spa frame data
     spa.loop();
+
+    // tempFromSpa kann sich durch Staleness-Timer ändern → Dashboard aktuell halten
+    dashboard.setTempFromSpa(spa.isTemperatureFromSpa());
+
+    // Passive Modus-Erkennung: ECO/SLEEP zeigen dauerhaft "Ec"/"SL" auf dem Display.
+    // STANDARD zeigt nur Temperatur → wird nach 30s Abwesenheit von Modus-Text erkannt.
+    // queryCurrentMode() wird NICHT mehr beim Boot aufgerufen (ändert den Modus!).
 
     // Process test mode commands
     testMode.loop();
