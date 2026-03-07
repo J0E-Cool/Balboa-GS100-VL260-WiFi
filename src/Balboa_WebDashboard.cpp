@@ -150,7 +150,7 @@ void BalboaWebDashboard::handleRoot() {
         ".then(d=>{"
         "if(d.tempFromSpa){document.getElementById('temp').innerText=parseInt(d.temperature)+'°C';document.getElementById('temp-hint').innerText='';}else{document.getElementById('temp').innerText='--°C';document.getElementById('temp-hint').innerText='(Programmwert)'}"
         "document.getElementById('target').innerText=parseInt(d.targetTemperature);"
-        "document.getElementById('mode').innerText=d.mode;"
+        "document.getElementById('mode').innerText=(d.mode&&d.mode!='UNBEKANNT')?d.mode:'--';"
         "document.getElementById('status-heater').className='status-item'+(d.heater?' status-on':'');"
         "document.getElementById('status-heater').innerText='Heizung: '+(d.heater?'ON':'OFF');"
         "document.getElementById('status-jets').className='status-item'+(d.jets?' status-on':'');"

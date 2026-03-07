@@ -234,6 +234,7 @@ void BalboaVL260_Interface::decodeFrame() {
 
     detectSpaMode(txt);
     detectStatusMessage(txt);
+    checkAndPublishChanges();
 
     if (debugEnabled) {
         Serial.printf(
@@ -761,7 +762,7 @@ String BalboaVL260_Interface::modeToString(SpaMode mode) {
         case MODE_ECO: return "ECO";
         case MODE_STANDARD: return "STANDARD";
         case MODE_SLEEP: return "SLEEP";
-        default: return "UNBEKANNT";
+        default: return "";
     }
 }
 
