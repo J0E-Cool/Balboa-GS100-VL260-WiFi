@@ -141,7 +141,7 @@ T0-350ms: Home Assistant updated via MQTT
 - **Bits:**
   - Bit 21: Jets pump running status
   - Bit 22: Light on/off status
-  - Bit 23: Heater element running status
+  - Bit 4 (s1 Bit 2, 0x04): Heater element running status *(nicht Bit 23 – durch Hardware-Messung verifiziert)*
 - **Type:** Boolean (0=off, 1=on)
 
 #### Requirement FA-005: System Boot & Initialization Sequence Recognition

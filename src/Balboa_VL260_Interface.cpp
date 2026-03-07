@@ -188,8 +188,9 @@ void BalboaVL260_Interface::decodeFrame() {
     }
 
     // Priority 3: Heater Hysteresis - update before using
-    // buffer[23] = Heater bit per FSD (Bit 23 of 24-bit frame)
-    bool heaterBit = buffer[23];
+    // Bit 2 von s1 (0x04) = buffer[4] ist der Heizer-Status-Bit.
+    // Dasselbe Bit wird für die Segment-Dekodierung in s1_display maskiert.
+    bool heaterBit = (s1 >> 2) & 0x1;
     updateHeaterHysteresis(heaterBit);
 
     // Extract status bits (but use debounced heater state)
