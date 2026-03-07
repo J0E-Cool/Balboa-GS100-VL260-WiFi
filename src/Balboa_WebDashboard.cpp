@@ -52,6 +52,7 @@ String BalboaWebDashboard::getStatusJSON() const {
     json += "\"jets\":" + String(jets ? "true" : "false") + ",";
     json += "\"light\":" + String(light ? "true" : "false") + ",";
     json += "\"status\":\"" + statusMessage + "\",";
+    json += "\"hwDisplay\":\"" + hwDisplay + "\",";
     json += "\"mode\":\"" + spaMode + "\"";
     json += "}";
     return json;
@@ -66,8 +67,12 @@ void BalboaWebDashboard::handleRoot() {
         ".container{max-width:600px;margin:0 auto;background:#16213e;border-radius:15px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.5)}"
         "h1{color:#0f3460;margin:0 0 20px 0}"
         ".status-box{background:#0f3460;border-radius:10px;padding:15px;margin-bottom:20px}"
-        ".temp-display{font-size:48px;font-weight:bold;color:#00d4ff;margin:10px 0}"
-        ".target-temp{font-size:24px;color:#aaa;margin:5px 0}"
+        ".disp-row{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}"
+        ".disp-box{background:#0a0a1a;border:1px solid #1a3a5c;border-radius:10px;padding:12px 15px;min-width:110px}"
+        ".disp-label{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}"
+        ".disp-val{font-size:40px;font-weight:bold;color:#00d4ff}"
+        ".disp-box-hw{border-color:#4a3a00}"
+        ".disp-hw-val{font-size:34px;font-weight:bold;color:#ffd700;font-family:monospace;letter-spacing:4px}"
         ".status-item{display:inline-block;margin:10px;padding:8px 15px;border-radius:20px;background:#1a1a2e}"
         ".status-on{background:#00d4ff;color:#000;font-weight:bold}"
         ".buttons{margin:20px 0}"
@@ -91,8 +96,13 @@ void BalboaWebDashboard::handleRoot() {
         "<div class='container'>"
         "<h1>🌊 Balboa Spa Control</h1>"
         "<div class='status-box'>"
-        "<div class='temp-display' id='temp'>--°C</div>"
-        "<div class='target-temp'>Ziel: <span id='target'>--</span>°C <span id='temp-hint' style='color:#ff6b6b;font-size:14px'></span></div>"        "<div style='margin-top:10px;font-size:18px;color:#00d4ff'>Modus: <span id='mode'>--</span></div>"        "<div style='margin-top:15px'>"
+        "<div class='disp-row'>"
+        "<div class='disp-box'><div class='disp-label'>Temperatur</div><div class='disp-val' id='temp'>--°C</div></div>"
+        "<div class='disp-box'><div class='disp-label'>Ziel</div><div class='disp-val' id='target'>--°C</div></div>"
+        "<div class='disp-box disp-box-hw'><div class='disp-label'>Display</div><div class='disp-hw-val' id='hw-display'>--</div></div>"
+        "</div>"
+        "<div style='font-size:18px;color:#00d4ff;margin-bottom:10px'>Modus: <span id='mode'>--</span></div>"
+        "<div style='margin-top:5px'>"
         "<span class='status-item' id='status-heater'>Heizung: OFF</span>"
         "<span class='status-item' id='status-jets'>Jets: OFF</span>"
         "<span class='status-item' id='status-light'>Licht: OFF</span>"
@@ -148,8 +158,9 @@ void BalboaWebDashboard::handleRoot() {
         "fetch('/api/status')"
         ".then(r=>r.json())"
         ".then(d=>{"
-        "if(d.tempFromSpa){document.getElementById('temp').innerText=parseInt(d.temperature)+'°C';document.getElementById('temp-hint').innerText='';}else{document.getElementById('temp').innerText='--°C';document.getElementById('temp-hint').innerText='(Programmwert)'}"
-        "document.getElementById('target').innerText=parseInt(d.targetTemperature);"
+        "document.getElementById('temp').innerText=d.tempFromSpa?parseInt(d.temperature)+'°C':'--°C';"
+        "document.getElementById('target').innerText=parseInt(d.targetTemperature)+'°C';"
+        "document.getElementById('hw-display').innerText=d.hwDisplay||'--';"
         "document.getElementById('mode').innerText=(d.mode&&d.mode!='UNBEKANNT')?d.mode:'--';"
         "document.getElementById('status-heater').className='status-item'+(d.heater?' status-on':'');"
         "document.getElementById('status-heater').innerText='Heizung: '+(d.heater?'ON':'OFF');"

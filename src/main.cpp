@@ -200,6 +200,11 @@ void setup() {
         Serial.println("[CALLBACK] Manuelle Zieltemperatur: " + String(temp) + "°C");
         dashboard.setTargetTemperature(temp);
     });
+
+    // Update hardware display text in dashboard whenever it changes
+    spa.onDisplayTextChanged([](const String& txt) {
+        dashboard.setHwDisplay(txt);
+    });
     
     // Print available commands
     Serial.println("\n=== Available Commands ===");

@@ -835,6 +835,10 @@ void BalboaVL260_Interface::onStatusMessageChanged(StringCallback callback) {
     statusChangedCallback = callback;
 }
 
+void BalboaVL260_Interface::onDisplayTextChanged(StringCallback callback) {
+    displayTextChangedCallback = callback;
+}
+
 void BalboaVL260_Interface::onModeChanged(std::function<void(SpaMode)> callback) {
     modeChangedCallback = callback;
 }
@@ -902,6 +906,12 @@ void BalboaVL260_Interface::checkAndPublishChanges() {
         invokeCallback(statusChangedCallback, state.statusMessage);
         if (mqttEnabled) publishStatusMessage();
         lastPublishedStatus = state.statusMessage;
+    }
+
+    // Check display text change
+    if (state.displayText != lastPublishedDisplayText) {
+        invokeCallback(displayTextChangedCallback, state.displayText);
+        lastPublishedDisplayText = state.displayText;
     }
 
     // Check mode change

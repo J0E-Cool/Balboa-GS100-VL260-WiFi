@@ -109,6 +109,7 @@ public:
     void onHeaterStateChanged(BinaryStateCallback callback);
     void onTemperatureChanged(TemperatureCallback callback);
     void onStatusMessageChanged(StringCallback callback);
+    void onDisplayTextChanged(StringCallback callback);
     void onModeChanged(std::function<void(SpaMode)> callback);
     void onManualTargetTempChanged(std::function<void(int)> callback);  // NEW: Manual temp changed
 
@@ -152,6 +153,7 @@ private:
     BinaryStateCallback heaterChangedCallback = nullptr;
     TemperatureCallback tempChangedCallback = nullptr;
     StringCallback statusChangedCallback = nullptr;
+    StringCallback displayTextChangedCallback = nullptr;
     std::function<void(SpaMode)> modeChangedCallback = nullptr;
     std::function<void(int)> manualTargetTempChangedCallback = nullptr;  // NEW
 
@@ -167,6 +169,7 @@ private:
     bool lastPublishedHeater = false;
     float lastPublishedTemp = -999.0f;
     String lastPublishedStatus = "";
+    String lastPublishedDisplayText = "";
     SpaMode lastPublishedMode = MODE_UNKNOWN;
     uint32_t lastMQTTPublishTime = 0;
     static constexpr uint32_t MQTT_PUBLISH_INTERVAL_MS = 1000;  // Min interval between publishes

@@ -27,6 +27,7 @@ public:
     void setStatusMessage(const String& status) { statusMessage = status; }
     void setMode(const String& mode) { spaMode = mode; }
     void setTempFromSpa(bool valid) { tempFromSpa = valid; }
+    void setHwDisplay(const String& text) { hwDisplay = text; }
     
     // Get status as JSON
     String getStatusJSON() const;
@@ -52,6 +53,7 @@ private:
     bool tempFromSpa = false;  // true wenn Temperatur von Spa empfangen
     String statusMessage = "";
     String spaMode = "ECO";
+    String hwDisplay = "";
     
     // HTTP handlers
     void handleRoot();
