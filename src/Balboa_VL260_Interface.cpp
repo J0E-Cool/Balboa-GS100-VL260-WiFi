@@ -94,7 +94,8 @@ void BalboaVL260_Interface::loop() {
                     Serial.println("[Mode] queryCurrentMode: Modus erkannt: " + modeToString(state.spaMode) + " – kehre zurück...");
                 // Wir haben den Modus um 1 weitergeschaltet. Jetzt 2× weiter = zurück zum Original.
                 // (Zyklus hat 3 Modi → +2 = -1 im Kreis)
-                nextSpaMode(); delay(300); nextSpaMode();
+                // FSD FB-005: 1200ms minimum between mode cycle attempts
+                nextSpaMode(); delay(1200); nextSpaMode();
             } else {
                 if (debugEnabled) Serial.println("[Mode] queryCurrentMode: Timeout, Modus unbekannt");
             }
@@ -333,18 +334,29 @@ char BalboaVL260_Interface::decode7Seg(uint8_t b) {
 /* ============ Modus-Erkennung ============ */
 
 void BalboaVL260_Interface::detectSpaMode(const String& t) {
-    // Detect mode display patterns (2-character codes)
+    // Detect mode display patterns (2-character codes).
+    // Note: 'S' and '5' are IDENTICAL on 7-segment displays (same segments).
+    // The decoder returns '5' for that bit pattern, so:
+    //   SLEEP    shows as "5L" (not "Sl")
+    //   STANDARD shows as "5t" (not "St")
+    //   ECO      shows as "Ec" (E is distinct from any digit)
+    SpaMode detected = MODE_UNKNOWN;
     if (t == "Ec") {
-        state.spaMode = MODE_ECO;
-        if (debugEnabled) Serial.println("[Mode] Detected: Eco");
+        detected = MODE_ECO;
     }
-    else if (t == "St") {
-        state.spaMode = MODE_STANDARD;
-        if (debugEnabled) Serial.println("[Mode] Detected: Standard");
+    else if (t == "5t" || t == "St") {
+        detected = MODE_STANDARD;
     }
-    else if (t == "Sl") {
-        state.spaMode = MODE_SLEEP;
-        if (debugEnabled) Serial.println("[Mode] Detected: Sleep");
+    else if (t == "5L" || t == "Sl") {
+        detected = MODE_SLEEP;
+    }
+
+    if (detected != MODE_UNKNOWN && detected != state.spaMode) {
+        state.spaMode = detected;
+        if (debugEnabled) {
+            const char* names[] = {"UNKNOWN", "ECO", "SLEEP", "STANDARD"};
+            Serial.printf("[Mode] Detected: %s\n", names[(int)detected]);
+        }
     }
 }
 
@@ -429,11 +441,13 @@ void BalboaVL260_Interface::pressButton(uint8_t pin, uint16_t ms) {
     uint32_t start = millis();
     while (inFrame && millis() - start < 500) delay(1);
 
+    if (debugEnabled) Serial.printf("[BTN] Pin %d HIGH for %dms\n", pin, ms);
     // HIGH = Taste gedrückt (Optokoppler aktiv → PCB sieht 5V)
     digitalWrite(pin, HIGH);
-    delay(ms);              // Standard 120ms gedrückt halten
+    delay(ms);
     // LOW = Ruhezustand (Optokoppler aus → PCB sieht GND)
     digitalWrite(pin, LOW);
+    if (debugEnabled) Serial.printf("[BTN] Pin %d LOW (released)\n", pin);
     // Kein pinMode-Wechsel nötig: Pins bleiben dauerhaft OUTPUT (gesetzt in begin())
 }
 
@@ -514,8 +528,10 @@ void BalboaVL260_Interface::changeMode() {
 /* ============ Modus-Steuerung ============ */
 
 void BalboaVL260_Interface::nextSpaMode() {
-    pressCool();
-    delay(150);
+    // FSD FB-004: 150ms Cool press → 300ms delay → Light press
+    if (debugEnabled) Serial.println("[Mode] nextSpaMode: COOL(150ms) + delay(300ms) + LIGHT");
+    pressButton(btnCoolPin, 150);
+    delay(300);
     pressLight();
 }
 
@@ -557,9 +573,10 @@ bool BalboaVL260_Interface::setSpaMode(SpaMode target) {
     // CRITICAL: We cannot verify the mode change in blocking code because
     // main loop() needs to run to process incoming frames and update state.spaMode
     // Solution: Send commands optimistically and rely on frame callbacks for confirmation
+    // FSD FB-005: 1200ms minimum between mode cycle attempts
     for (int i = 0; i < stepsNeeded; i++) {
         nextSpaMode();
-        delay(200);  // Short delay between commands for spa to register each press
+        if (i < stepsNeeded - 1) delay(1200);  // Wait between cycles (not after last)
     }
     
     // Return optimistic success - actual mode will be confirmed via frame callbacks
