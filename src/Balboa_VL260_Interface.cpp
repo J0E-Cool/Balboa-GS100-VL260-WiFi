@@ -176,7 +176,8 @@ void BalboaVL260_Interface::decodeFrame() {
     
     // Blinking detection: alternating between 0x00 (blank) and a valid temperature
     // This happens when user presses temp button - display shows set temperature with blinking
-    if (isZeroDisplay) {
+    // Guard: only track after stable temperature has been established (avoids boot false-positives)
+    if (isZeroDisplay && state.temperatureFromSpa) {
         // Blank display frame
         lastZeroSeenTime = millis();
         
@@ -190,10 +191,14 @@ void BalboaVL260_Interface::decodeFrame() {
         inSetModeDetected = true;
     } else if (tempCandidate >= 0 && inSetModeDetected) {
         // Non-blank temperature frame while in set mode tracking
-        // This is part of the blinking pattern
+        // This is part of the blinking pattern - the spa is showing the target temperature.
+        // Sync back to state.manualTargetTemp so the dashboard always reflects reality.
         setTempCandidate = tempCandidate;
         state.inSetMode = true;
         lastZeroSeenTime = millis();
+        if (setTempCandidate != state.manualTargetTemp) {
+            setManualTargetTemperature(setTempCandidate);  // fires onManualTargetTempChanged
+        }
         if (debugEnabled) {
             Serial.println("[SetMode] Blinking: Temp=" + String(tempCandidate) + " (alternating with blanks)");
         }
@@ -242,14 +247,18 @@ void BalboaVL260_Interface::decodeFrame() {
     } else if (c1 == ' ' && c2 == ' ' && isDigit(c3)) {
         candidateTemp = (c3 - '0');  // einstellig (z.B. 7°C beim Kaltstart)
     }
-    if (candidateTemp >= 0) {
-        
-        // Update stability and only publish when stable
+    if (candidateTemp >= 0 && !inSetModeDetected) {
+        // Update stability and only publish when stable (never during target-temp adjustment)
         if (updateStability(candidateTemp, lastCandidateTemp, tempStability)) {
             state.lastTemperature = candidateTemp;
             state.temperatureValid = true;
             state.temperatureFromSpa = true;  // Mark that we received temperature from spa
         }
+    } else if (inSetModeDetected) {
+        // Reset stability counter so we don't accidentally publish the set-temp value
+        tempStability = 0;
+        lastCandidateTemp = -1;
+        state.temperatureValid = false;
     } else {
         state.temperatureValid = false;
     }
@@ -894,8 +903,8 @@ void BalboaVL260_Interface::checkAndPublishChanges() {
         lastPublishedHeater = state.heater;
     }
 
-    // Check temperature change
-    if (abs(state.lastTemperature - lastPublishedTemp) > 0.1f) {
+    // Check temperature change (never during target-temp adjustment)
+    if (!inSetModeDetected && abs(state.lastTemperature - lastPublishedTemp) > 0.1f) {
         invokeCallback(tempChangedCallback, state.lastTemperature);
         if (mqttEnabled) publishTemperature();
         lastPublishedTemp = state.lastTemperature;
@@ -910,7 +919,13 @@ void BalboaVL260_Interface::checkAndPublishChanges() {
 
     // Check display text change
     if (state.displayText != lastPublishedDisplayText) {
-        invokeCallback(displayTextChangedCallback, state.displayText);
+        // On 7-segment displays '5' and 'S' share the same segments (0x5B).
+        // decode7Seg() returns '5', but when followed by a non-digit the intended
+        // character is 'S' (e.g. "5L"→"SL" for SLEEP, "5t"→"St" for STANDARD).
+        String dispHuman = state.displayText;
+        if (dispHuman.length() >= 2 && dispHuman[0] == '5' && !isDigit(dispHuman[1]))
+            dispHuman[0] = 'S';
+        invokeCallback(displayTextChangedCallback, dispHuman);
         lastPublishedDisplayText = state.displayText;
     }
 

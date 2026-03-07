@@ -37,9 +37,6 @@ bool ledBlinking = false;
 unsigned long ledBlinkStart = 0;
 const unsigned long BUTTON_BLINK_DURATION = 300;
 
-// Modus-Abfrage beim Start: 5s nach Boot einmalig queryCurrentMode() aufrufen
-bool modeQueryDone = false;
-
 void setup() {
     Serial.begin(115200);
     delay(500);
@@ -243,13 +240,6 @@ void loop() {
     
     // Process spa frame data
     spa.loop();
-
-    // Modus-Abfrage beim Start: 5s nach Boot einmalig, sobald Spa-Verbindung steht
-    if (!modeQueryDone && spa.isTemperatureFromSpa() && now >= 5000) {
-        modeQueryDone = true;
-        Serial.println("[System] Starte Modus-Abfrage beim Boot...");
-        spa.queryCurrentMode();
-    }
 
     // Process test mode commands
     testMode.loop();
