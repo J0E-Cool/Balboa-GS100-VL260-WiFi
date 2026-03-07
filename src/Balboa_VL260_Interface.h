@@ -182,6 +182,8 @@ private:
     volatile uint8_t bitCounter;
     volatile uint32_t lastClockMicros;
     volatile uint8_t buffer[DISPLAY_BITS];
+    volatile uint32_t isrPulseCount = 0;  // Diagnostics: counts every CLK pulse
+    uint32_t lastPulseDiagTime = 0;
 
     /* State */
     VL260_DisplayState state;

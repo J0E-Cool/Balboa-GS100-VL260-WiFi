@@ -70,8 +70,17 @@ void BalboaVL260_Interface::loop() {
         attachInterrupt(digitalPinToInterrupt(clkPin), clockISR, RISING);
     }
 
-    // Hold-Timeout: Sicherheits-Auto-Release nach BUTTON_HOLD_TIMEOUT_MS
+    // Diagnostics: print CLK pulse count every second
     uint32_t now = millis();
+    if (debugEnabled && (now - lastPulseDiagTime >= 1000)) {
+        uint32_t pulses = isrPulseCount;
+        isrPulseCount = 0;
+        Serial.printf("[CLK] Pulse/s: %lu  frameReady=%d  bitCounter=%d\n",
+            pulses, (int)frameReady, (int)bitCounter);
+        lastPulseDiagTime = now;
+    }
+
+    // Hold-Timeout: Sicherheits-Auto-Release nach BUTTON_HOLD_TIMEOUT_MS
     if (holdWarmActive && (now - holdWarmStartTime >= BUTTON_HOLD_TIMEOUT_MS)) {
         holdWarm(false);
         if (debugEnabled) Serial.println("[Hold] WARM Auto-Release (Timeout)");
@@ -87,6 +96,7 @@ void BalboaVL260_Interface::loop() {
 void IRAM_ATTR BalboaVL260_Interface::clockISR() {
     if (!instance) return;
 
+    instance->isrPulseCount++;  // Diagnostics
     instance->inFrame = true;
     uint32_t now = micros();
 
@@ -99,10 +109,12 @@ void IRAM_ATTR BalboaVL260_Interface::clockISR() {
     if (instance->bitCounter < DISPLAY_BITS) {
         instance->buffer[instance->bitCounter++] =
             digitalRead(instance->dataPin);
-    } else {
-        instance->frameReady = true;
-        instance->inFrame = false;
-        detachInterrupt(digitalPinToInterrupt(instance->clkPin));
+        // Nach dem letzten Bit: Frame komplett, kein 25. Puls abwarten
+        if (instance->bitCounter == DISPLAY_BITS) {
+            instance->frameReady = true;
+            instance->inFrame = false;
+            detachInterrupt(digitalPinToInterrupt(instance->clkPin));
+        }
     }
 }
 
@@ -124,6 +136,10 @@ void BalboaVL260_Interface::decodeFrame() {
     for (int i = 0; i < 7; i++) s1 = (s1 << 1) | buffer[i];
     for (int i = 7; i < 14; i++) s2 = (s2 << 1) | buffer[i];
     for (int i = 14; i < 21; i++) s3 = (s3 << 1) | buffer[i];
+
+    // Bit 2 von s1 (0x04) ist ein Indikator-Bit (z.B. Celsius-/Heizungsanzeige),
+    // kein Segment-Bit – für die Anzeigeerkennung ignorieren.
+    uint8_t s1_display = s1 & ~0x04;
 
     // Decode temperature candidate from this frame
     char seg2 = decode7Seg(s2);
@@ -172,7 +188,8 @@ void BalboaVL260_Interface::decodeFrame() {
     }
 
     // Priority 3: Heater Hysteresis - update before using
-    bool heaterBit = (s1 >> 2) & 0x1;
+    // buffer[23] = Heater bit per FSD (Bit 23 of 24-bit frame)
+    bool heaterBit = buffer[23];
     updateHeaterHysteresis(heaterBit);
 
     // Extract status bits (but use debounced heater state)
@@ -180,13 +197,15 @@ void BalboaVL260_Interface::decodeFrame() {
     state.light  = buffer[22];
     // state.heater updated via updateHeaterHysteresis()
 
-    char c1 = decode7Seg(s1);
+    // s1_display: Bit 2 (0x04) ist ein Indikator-Bit (Heizungslampe/Celsius-Punkt),
+    // kein Segment-Zeichen – für Textdekodierung maskieren.
+    char c1 = decode7Seg(s1_display);
     char c2 = decode7Seg(s2);
     char c3 = decode7Seg(s3);
 
     String txt = "";
     if (c1 != ' ') txt += c1;
-    txt += c2;
+    if (c2 != ' ') txt += c2;
     txt += c3;
 
     state.displayText = txt;
@@ -194,9 +213,13 @@ void BalboaVL260_Interface::decodeFrame() {
     // Priority 2: Stability Filtering - only publish stable temperatures
     int16_t candidateTemp = -1;
     
-    /* Temperatur erkennen */
+    /* Temperatur erkennen: zweistellig (" 37") oder einstellig ("  7") */
     if (c1 == ' ' && isDigit(c2) && isDigit(c3)) {
         candidateTemp = (c2 - '0') * 10 + (c3 - '0');
+    } else if (c1 == ' ' && c2 == ' ' && isDigit(c3)) {
+        candidateTemp = (c3 - '0');  // einstellig (z.B. 7°C beim Kaltstart)
+    }
+    if (candidateTemp >= 0) {
         
         // Update stability and only publish when stable
         if (updateStability(candidateTemp, lastCandidateTemp, tempStability)) {
@@ -213,7 +236,7 @@ void BalboaVL260_Interface::decodeFrame() {
 
     if (debugEnabled) {
         Serial.printf(
-            "Display=%s Temp=%.1f (stability=%d) Jets=%d Light=%d Heater=%d Mode=%d Valid=%d\n",
+            "Display=%s Temp=%.1f (stability=%d) Jets=%d Light=%d Heater=%d Mode=%d Valid=%d  [s1=0x%02X s2=0x%02X s3=0x%02X]\n",
             txt.c_str(),
             state.lastTemperature,
             tempStability,
@@ -221,7 +244,8 @@ void BalboaVL260_Interface::decodeFrame() {
             state.light,
             state.heater,
             state.spaMode,
-            state.frameValid ? 1 : 0
+            state.frameValid ? 1 : 0,
+            s1, s2, s3
         );
     }
 }
@@ -267,7 +291,7 @@ char BalboaVL260_Interface::decode7Seg(uint8_t b) {
         case 0b1101111: return 'e';
         case 0b1000111: return 'f';
         case 0b0010111: return 'h';
-        case 0b0000100: return 'i';
+        case 0b0000100: return 'I';  // I and i are identical on 7-segment
         case 0b0000001: return 'j';
         case 0b1010111: return 'k';
         case 0b0000110: return 'l';
@@ -309,9 +333,15 @@ void BalboaVL260_Interface::detectStatusMessage(const String& txt) {
     state.statusMessage = "";
     state.statusMeaning = "";
 
-    // Filter out temperature displays (digits only)
+    // Filter out temperature displays (two-digit: " 37" or single-digit: "  7")
     if (txt.length() >= 2 && isdigit(txt[1]) && isdigit(txt[2])) {
-        return;  // Not a status message, it's a temperature
+        return;  // Two-digit temperature
+    }
+    if (txt.length() == 2 && txt[0] == ' ' && isdigit(txt[1])) {
+        return;  // Single-digit temperature (e.g. "7" stored as " 7")
+    }
+    if (txt.length() == 1 && isdigit(txt[0])) {
+        return;  // Single-digit temperature
     }
 
     // Two-character status messages (most common)
@@ -360,7 +390,7 @@ void BalboaVL260_Interface::detectStatusMessage(const String& txt) {
         }
         else if (code == "IC") {
             state.statusMessage = "IC";
-            state.statusMeaning = "Ice - Freeze condition detected. Equipment will auto-run until >45°F / 7.2°C.";
+            state.statusMeaning = "Eis/Frost - Frost-Schutzfunktion aktiv. Anlage läuft automatisch bis >7.2°C.";
         }
 
         if (debugEnabled && !state.statusMessage.isEmpty()) {
