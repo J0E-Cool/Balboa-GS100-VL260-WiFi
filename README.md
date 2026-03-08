@@ -115,10 +115,13 @@ archive/                           # Old/deprecated files
 ### Hardware
 - ESP8266 Wemos D1 mini
 - Balboa GS100 controller with VL260 panel
-- 4× Optocoupler (z.B. / e.g. PC817)
-- 4× 220Ω Widerstand / resistor (Optokoppler-LED-Seite / optocoupler LED side)
-- 4× 10kΩ Widerstand / resistor (Optokoppler-Ausgang / optocoupler output side)
-- RJ45-Kabel oder Direktverdrahtung zum VL260-Stecker / RJ45 cable or direct wiring to VL260 connector
+- 2× ILQ74 Quad-Optokoppler DIP16 (alternativ / alternative: 8× PC817)
+- 6× 220Ω Widerstand / resistor
+- 2× 1kΩ Widerstand / resistor (Spannungsteiler / voltage divider)
+- 2× 2kΩ Widerstand / resistor (Spannungsteiler / voltage divider)
+- 4× 5kΩ Widerstand / resistor (Pull-Up)
+- 2× RJ45-Buchse (eine zum Display, eine zur GS100-Platine / one to display, one to GS100 board)
+- KiCad-Schaltplan / KiCad schematic: `archive/Balboa-GS100-ESP8266-Schaltplan/`
 
 ### Software
 - [PlatformIO](https://platformio.org/) (VS Code Extension oder CLI)

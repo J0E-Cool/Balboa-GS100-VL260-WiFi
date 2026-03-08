@@ -2,93 +2,124 @@
 
 [English](#english) | [Deutsch](#deutsch)
 
+> **KiCad-Schaltplan / KiCad schematic:** `archive/Balboa-GS100-ESP8266-Schaltplan/`
+
 ---
 
 ## Deutsch
 
-### Übersicht
+### Topologie
 
-Das System besteht aus einem **ESP8266 Wemos D1 mini**, der über **Optokoppler** mit dem VL260-Bedienfeld des Balboa GS100 Controllers verbunden ist.
+Der ESP8266 wird **inline** zwischen VL260-Display und GS100-Kontrollplatine eingeschleift — beide Seiten haben je eine RJ45-Buchse:
 
-- **Eingänge** (Display): Clock + Data vom VL260 → ESP liest die 24-Bit-Frames
-- **Ausgänge** (Tasten): ESP → Optokoppler → simuliert Tastendruck auf dem VL260
+```
+VL260 Display ── J1-Display (RJ45) ── [ESP8266 + ILQ74] ── J2-ControlBoard (RJ45) ── GS100 Platine
+```
+
+- **Datenanzeige (passiv):** Clock + Data werden vom Bus abgehört (über Spannungsteiler auf 3,3V)
+- **Tasten (aktiv):** ESP steuert die Optokoppler, die den Tastendrücken entsprechen
 
 ### Stückliste / BOM
 
 | Bauteil | Anzahl | Beschreibung |
 |---------|--------|--------------|
 | Wemos D1 mini | 1 | ESP8266 Entwicklungsboard |
-| Optokoppler PC817 | 4 | Galvanische Trennung für Tastenausgänge |
-| Widerstand 220Ω | 4 | LED-Seite der Optokoppler |
-| Widerstand 10kΩ | 4 | Pull-Up Ausgangsseite Optokoppler |
-| RJ45-Buchse oder Kabel | 1 | Anschluss an VL260-Stecker |
+| ILQ74 Quad-Optokoppler DIP16 | 2 | Je 4 Kanäle galvanische Trennung (Vishay / ähnlich) |
+| Widerstand 220Ω | 6 | Strom-Begrenzer LED-Seite + GPIO-Schutz |
+| Widerstand 1kΩ | 2 | Spannungsteiler CLK/DATA Serie |
+| Widerstand 2kΩ | 2 | Spannungsteiler CLK/DATA Pull-Down |
+| Widerstand 5kΩ | 4 | Pull-Up Optokoppler-Ausgangsseite (5V) |
+| RJ45-Buchse | 2 | J1 → Display, J2 → GS100-Platine |
 | Micro-USB Kabel | 1 | Stromversorgung ESP8266 |
+
+> Alternativ zu 2× ILQ74: 8× PC817 Einzeloptokoppler (zuzüglich DIP-Sockel entfällt)
 
 ### Pin-Belegung ESP8266
 
 ```
-Wemos D1 Mini Pin-Belegung:
+Wemos D1 Mini:
 
-  D5 (GPIO14) ── Clock Input      (vom VL260 Pin 6)
-  D6 (GPIO12) ── Data Input       (vom VL260 Pin 5)
-  D7 (GPIO13) ── Warm Button      (über Optokoppler)
-  D0 (GPIO16) ── Cool Button      (über Optokoppler)
-  D1 (GPIO5)  ── Light Button     (über Optokoppler)
-  D2 (GPIO4)  ── Jets Button      (über Optokoppler)
-  LED_BUILTIN ── Status LED       (D4/GPIO2)
-  GND         ── Gemeinsame Masse (VL260 Pin 4)
+  D5 (GPIO14) ── Clock Input    (via Spannungsteiler + 220Ω)
+  D6 (GPIO12) ── Data Input     (via Spannungsteiler + 220Ω)
+  D7 (GPIO13) ── Warm Button    (via ILQ74 U5, 220Ω)
+  D0 (GPIO16) ── Cool Button    (via ILQ74 U6, 220Ω)  ← D8 hat internen Pull-Down!
+  D1 (GPIO5)  ── Light Button   (via ILQ74 U5, 220Ω)
+  D2 (GPIO4)  ── Jets Button    (via ILQ74 U6, 220Ω)
+  5V          ── 5V Bus         (von J1 Pin 1)
+  GND         ── Masse          (von J1/J2 Pin 4)
 ```
 
-> **Hinweis:** D0 (GPIO16) wird für Cool verwendet, weil D8 einen internen Pull-Down hat, der Probleme verursacht.
-
-### RJ45-Steckerbelegung (VL260-Anschluss)
+### RJ45-Steckerbelegung
 
 <img src="../extras/docs/RJ45-jack.png" width="300">
 
-| RJ45 Pin | Funktion | ESP Pin | Richtung |
-|----------|----------|---------|----------|
-| 1 | 5V DC | — | Stromversorgung |
-| 2 | Button Warm | D7 (GPIO13) | Ausgang (via Optokoppler) |
-| 3 | Button Light | D1 (GPIO5) | Ausgang (via Optokoppler) |
-| 4 | GND | GND | Masse |
-| 5 | Display Data | D6 (GPIO12) | Eingang |
-| 6 | Display Clock | D5 (GPIO14) | Eingang (Interrupt) |
-| 7 | Button Jets | D2 (GPIO4) | Ausgang (via Optokoppler) |
-| 8 | Button Cool | D0 (GPIO16) | Ausgang (via Optokoppler) |
+| RJ45 Pin | Funktion | J1 (Display) | J2 (ControlBoard) |
+|----------|----------|-------------|-------------------|
+| 1 | 5V DC | Eingang | Eingang |
+| 2 | Button Warm | ▶ Optokoppler U5 ch1 Kollektor | Optokoppler U5 ch1 Kollektor |
+| 3 | Button Light | ▶ Optokoppler U5 ch2 Kollektor | Optokoppler U5 ch2 Kollektor |
+| 4 | GND | Masse | Masse |
+| 5 | Display Data | ▶ Spannungsteiler → D6 | durchgeschleift |
+| 6 | Display Clock | ▶ Spannungsteiler → D5 | durchgeschleift |
+| 7 | Button Jets | ▶ Optokoppler U6 ch1 Kollektor | Optokoppler U6 ch1 Kollektor |
+| 8 | Button Cool | ▶ Optokoppler U6 ch2 Kollektor | Optokoppler U6 ch2 Kollektor |
 
 ### Schaltplan
 
 ```
-VL260 RJ45                    ESP8266 Wemos D1 mini
-==========                    =====================
+GS100 (J2)          ESP8266 Wemos D1 mini          VL260 Display (J1)
+==========          =====================          =================
 
-Pin 6 (CLK) ────────────────► D5 (GPIO14)   Clock-Eingang (Interrupt)
-Pin 5 (DATA) ───────────────► D6 (GPIO12)   Daten-Eingang
+Pin 4 (GND) ─────────────── GND ─────────────────── Pin 4 (GND)
+Pin 1 (5V)  ─────────────── 5V  ─────────────────── Pin 1 (5V)
 
-Pin 4 (GND) ────────────────► GND           Gemeinsame Masse
+                ┌─ R16 (1kΩ) ─┬─ R2 (220Ω) ─── D5 (GPIO14)
+Pin 6 (CLK) ───┤              └─ R17 (2kΩ) ─── GND
+                └──────────────────────────────── Pin 6 (CLK)
 
-                   220Ω     PC817
-Pin 2 (WARM) ◄──┤├──[LED|PHO]──┤── D7 (GPIO13)
-                              └── 10kΩ → 3.3V
+                ┌─ R18 (1kΩ) ─┬─ R3 (220Ω) ─── D6 (GPIO12)
+Pin 5 (DATA) ──┤              └─ R19 (2kΩ) ─── GND
+                └──────────────────────────────── Pin 5 (DATA)
 
-                   220Ω     PC817
-Pin 3 (LIGHT) ◄──┤├──[LED|PHO]──┤── D1 (GPIO5)
-                              └── 10kΩ → 3.3V
+                     ILQ74 (U5)
+Pin 2 (WARM) ── Kollektor ─── Emitter → GND
+                5kΩ ─── 5V ─── Kollektor
+                5kΩ ─── 5V ─── Kollektor       Pin 2 (WARM) ◄─ Kollektor
+                Anode ─── R12 (220Ω) ─── D7 (GPIO13)
+                Anode ─── R13 (220Ω) ─── D1 (GPIO5)
+Pin 3 (LIGHT) ─ Kollektor                       Pin 3 (LIGHT) ◄─ Kollektor
 
-                   220Ω     PC817
-Pin 7 (JETS) ◄──┤├──[LED|PHO]──┤── D2 (GPIO4)
-                              └── 10kΩ → 3.3V
+                     ILQ74 (U6)
+Pin 7 (JETS) ─── Kollektor ─── Emitter → GND
+                5kΩ ─── 5V ─── Kollektor
+                5kΩ ─── 5V ─── Kollektor       Pin 7 (JETS) ◄─ Kollektor
+                Anode ─── R14 (220Ω) ─── D2 (GPIO4)
+                Anode ─── R15 (220Ω) ─── D0 (GPIO16)
+Pin 8 (COOL) ─── Kollektor                      Pin 8 (COOL) ◄─ Kollektor
+```
 
-                   220Ω     PC817
-Pin 8 (COOL) ◄──┤├──[LED|PHO]──┤── D0 (GPIO16)
-                              └── 10kΩ → 3.3V
+**Vereinfachte Darstellung (pro Taste):**
+```
+D7 ─── R12 (220Ω) ─┬─ Anode  ]
+                    └─ Kathode]─ GND   (ILQ74 LED-Seite)
+                       
+5V ─── R1 (5kΩ) ────── Kollektor ]─── J1 Pin 2 (WARM)
+                        Emitter   ]─── GND   (ILQ74 Transistor-Seite)
+```
+
+**Spannungsteiler CLK/DATA (5V → 3,3V):**
+```
+VL260 Pin 6 (5V CLK) ─── R16 (1kΩ) ─┬─── R2 (220Ω) ─── D5 (3,3V)
+                                       └─── R17 (2kΩ) ─── GND
+
+Spannung am Knoten = 5V × 2kΩ/(1kΩ+2kΩ) = 3,33V ✓
 ```
 
 **Funktionsweise der Optokoppler:**
-- **Ruhezustand:** ESP GPIO = LOW → Optokoppler-LED aus → Transistor sperrt → Taste nicht gedrückt
-- **Tastendruck:** ESP GPIO = HIGH → Optokoppler-LED leuchtet → Transistor leitet → Taste gedrückt
-- Die 220Ω-Widerstände begrenzen den Strom durch die Optokoppler-LED
-- Die 10kΩ-Widerstände dienen als Pull-Up auf der Ausgangsseite
+- **Ruhezustand:** GPIO LOW → LED aus → Transistor sperrt → Kollektor HIGH (über 5kΩ)
+- **Tastendruck:** GPIO HIGH → LED leuchtet → Transistor leitet → Kollektor LOW → Taste aktiv
+- 220Ω begrenzen den LED-Strom (~15mA bei 3,3V)
+- 5kΩ Pull-Ups halten den Ausgang im Ruhezustand auf 5V (HIGH = Taste nicht gedrückt)
 
 ### VL260 Display-Protokoll
 
@@ -142,89 +173,116 @@ Das Display zeigt Temperaturen, Modi und Fehlercodes als 7-Segment-Zeichen:
 
 ## English
 
-### Overview
+### Topology
 
-The system consists of a **Wemos D1 mini (ESP8266)** connected to the VL260 topside panel of the Balboa GS100 controller via **optocouplers**.
+The ESP8266 is connected **inline** between the VL260 display and GS100 controller board — each side has its own RJ45 socket:
 
-- **Inputs** (Display): Clock + Data from VL260 → ESP reads 24-bit frames
-- **Outputs** (Buttons): ESP → optocouplers → simulates button presses on VL260
+```
+VL260 Display ── J1-Display (RJ45) ── [ESP8266 + ILQ74] ── J2-ControlBoard (RJ45) ── GS100 Board
+```
+
+- **Display reading (passive):** Clock + Data are tapped from the bus (via voltage divider to 3.3V)
+- **Buttons (active):** ESP drives optocouplers that simulate button presses
 
 ### Bill of Materials (BOM)
 
 | Component | Qty | Description |
 |-----------|-----|-------------|
 | Wemos D1 mini | 1 | ESP8266 development board |
-| Optocoupler PC817 | 4 | Galvanic isolation for button outputs |
-| Resistor 220Ω | 4 | Optocoupler LED side current limiting |
-| Resistor 10kΩ | 4 | Pull-up on optocoupler output side |
-| RJ45 jack or cable | 1 | Connection to VL260 connector |
+| ILQ74 Quad Optocoupler DIP16 | 2 | 4 channels each, galvanic isolation (Vishay or equivalent) |
+| Resistor 220Ω | 6 | LED-side current limiting + GPIO protection |
+| Resistor 1kΩ | 2 | Voltage divider CLK/DATA series |
+| Resistor 2kΩ | 2 | Voltage divider CLK/DATA pull-down |
+| Resistor 5kΩ | 4 | Pull-up optocoupler output side (5V) |
+| RJ45 socket | 2 | J1 → Display, J2 → GS100 board |
 | Micro-USB cable | 1 | ESP8266 power supply |
+
+> Alternative to 2× ILQ74: 8× PC817 single optocouplers (omit DIP socket)
 
 ### ESP8266 Pin Assignment
 
 ```
-Wemos D1 Mini Pin Assignment:
+Wemos D1 Mini:
 
-  D5 (GPIO14) ── Clock Input      (from VL260 Pin 6)
-  D6 (GPIO12) ── Data Input       (from VL260 Pin 5)
-  D7 (GPIO13) ── Warm Button      (via optocoupler)
-  D0 (GPIO16) ── Cool Button      (via optocoupler)
-  D1 (GPIO5)  ── Light Button     (via optocoupler)
-  D2 (GPIO4)  ── Jets Button      (via optocoupler)
-  LED_BUILTIN ── Status LED       (D4/GPIO2)
-  GND         ── Common ground    (VL260 Pin 4)
+  D5 (GPIO14) ── Clock Input    (via voltage divider + 220Ω)
+  D6 (GPIO12) ── Data Input     (via voltage divider + 220Ω)
+  D7 (GPIO13) ── Warm Button    (via ILQ74 U5, 220Ω)
+  D0 (GPIO16) ── Cool Button    (via ILQ74 U6, 220Ω)  ← D8 has internal pull-down!
+  D1 (GPIO5)  ── Light Button   (via ILQ74 U5, 220Ω)
+  D2 (GPIO4)  ── Jets Button    (via ILQ74 U6, 220Ω)
+  5V          ── 5V Bus         (from J1 Pin 1)
+  GND         ── Ground         (from J1/J2 Pin 4)
 ```
 
-> **Note:** D0 (GPIO16) is used for Cool because D8 has an internal pull-down that causes issues.
+> **Note:** D8 (GPIO15) has an internal pull-down on the Wemos D1 mini which interferes with the optocoupler output. Therefore **D0 (GPIO16)** is used for the Cool button.
 
-### RJ45 Connector Pinout (VL260 Connection)
+### RJ45 Connector Pinout
 
 <img src="../extras/docs/RJ45-jack.png" width="300">
 
-| RJ45 Pin | Function | ESP Pin | Direction |
-|----------|----------|---------|-----------|
-| 1 | 5V DC | — | Power |
-| 2 | Button Warm | D7 (GPIO13) | Output (via optocoupler) |
-| 3 | Button Light | D1 (GPIO5) | Output (via optocoupler) |
-| 4 | GND | GND | Ground |
-| 5 | Display Data | D6 (GPIO12) | Input |
-| 6 | Display Clock | D5 (GPIO14) | Input (Interrupt) |
-| 7 | Button Jets | D2 (GPIO4) | Output (via optocoupler) |
-| 8 | Button Cool | D0 (GPIO16) | Output (via optocoupler) |
+| RJ45 Pin | Function | J1 (Display) | J2 (ControlBoard) |
+|----------|----------|-------------|-------------------|
+| 1 | 5V DC | Input | Input |
+| 2 | Button Warm | ▶ Optocoupler U5 ch1 collector | Optocoupler U5 ch1 collector |
+| 3 | Button Light | ▶ Optocoupler U5 ch2 collector | Optocoupler U5 ch2 collector |
+| 4 | GND | Ground | Ground |
+| 5 | Display Data | ▶ Voltage divider → D6 | Pass-through |
+| 6 | Display Clock | ▶ Voltage divider → D5 | Pass-through |
+| 7 | Button Jets | ▶ Optocoupler U6 ch1 collector | Optocoupler U6 ch1 collector |
+| 8 | Button Cool | ▶ Optocoupler U6 ch2 collector | Optocoupler U6 ch2 collector |
+
+> **Note:** D8 (GPIO15) has an internal pull-down on the Wemos D1 mini which interferes with the optocoupler output. Therefore **D0 (GPIO16)** is used for the Cool button.
 
 ### Wiring Diagram
 
 ```
-VL260 RJ45                    ESP8266 Wemos D1 mini
-==========                    =====================
+GS100 (J2)          ESP8266 Wemos D1 mini          VL260 Display (J1)
+==========          =====================          =================
 
-Pin 6 (CLK) ────────────────► D5 (GPIO14)   Clock input (interrupt)
-Pin 5 (DATA) ───────────────► D6 (GPIO12)   Data input
+Pin 4 (GND) ─────────────── GND ─────────────────── Pin 4 (GND)
+Pin 1 (5V)  ─────────────── 5V  ─────────────────── Pin 1 (5V)
 
-Pin 4 (GND) ────────────────► GND           Common ground
+                ┌─ R16 (1kΩ) ─┬─ R2 (220Ω) ─── D5 (GPIO14)
+Pin 6 (CLK) ───┤              └─ R17 (2kΩ) ─── GND
+                └──────────────────────────────── Pin 6 (CLK)
 
-                   220Ω     PC817
-Pin 2 (WARM) ◄──┤├──[LED|PHO]──┤── D7 (GPIO13)
-                              └── 10kΩ → 3.3V
+                ┌─ R18 (1kΩ) ─┬─ R3 (220Ω) ─── D6 (GPIO12)
+Pin 5 (DATA) ──┤              └─ R19 (2kΩ) ─── GND
+                └──────────────────────────────── Pin 5 (DATA)
 
-                   220Ω     PC817
-Pin 3 (LIGHT) ◄──┤├──[LED|PHO]──┤── D1 (GPIO5)
-                              └── 10kΩ → 3.3V
+Button channels — simplified per button:
 
-                   220Ω     PC817
-Pin 7 (JETS) ◄──┤├──[LED|PHO]──┤── D2 (GPIO4)
-                              └── 10kΩ → 3.3V
+D7 (GPIO13) ─ R12(220Ω) ─ [ILQ74 U5 LED+] ─ [LED-] ─ GND
+                            [ILQ74 U5 C] ─── 5kΩ ─── 5V
+                            [ILQ74 U5 C] ─── J1 Pin 2 (WARM)  ─── J2 Pin 2
 
-                   220Ω     PC817
-Pin 8 (COOL) ◄──┤├──[LED|PHO]──┤── D0 (GPIO16)
-                              └── 10kΩ → 3.3V
+D1 (GPIO5)  ─ R13(220Ω) ─ [ILQ74 U5 LED+] ─ [LED-] ─ GND
+                            [ILQ74 U5 C] ─── 5kΩ ─── 5V
+                            [ILQ74 U5 C] ─── J1 Pin 3 (LIGHT) ─── J2 Pin 3
+
+D2 (GPIO4)  ─ R14(220Ω) ─ [ILQ74 U6 LED+] ─ [LED-] ─ GND
+                            [ILQ74 U6 C] ─── 5kΩ ─── 5V
+                            [ILQ74 U6 C] ─── J1 Pin 7 (JETS)  ─── J2 Pin 7
+
+D0 (GPIO16) ─ R15(220Ω) ─ [ILQ74 U6 LED+] ─ [LED-] ─ GND
+                            [ILQ74 U6 C] ─── 5kΩ ─── 5V
+                            [ILQ74 U6 C] ─── J1 Pin 8 (COOL)  ─── J2 Pin 8
+```
+
+**Voltage divider CLK/DATA (5V → 3.3V):**
+```
+VL260 Pin 6 (5V CLK) ─── R16 (1kΩ) ─┬─── R2 (220Ω) ─── D5 (3.3V)
+                                       └─── R17 (2kΩ) ─── GND
+
+Voltage at node = 5V × 2kΩ/(1kΩ+2kΩ) = 3.33V ✓
+Same circuit for DATA: R18(1kΩ) + R19(2kΩ) + R3(220Ω) → D6
 ```
 
 **How optocouplers work:**
-- **Idle:** ESP GPIO = LOW → optocoupler LED off → transistor blocks → button not pressed
-- **Press:** ESP GPIO = HIGH → optocoupler LED on → transistor conducts → button pressed
-- 220Ω resistors limit current through the optocoupler LED
-- 10kΩ resistors serve as pull-ups on the output side
+- **Idle:** GPIO LOW → LED off → transistor blocks → collector HIGH (via 5kΩ)
+- **Press:** GPIO HIGH → LED on → transistor conducts → collector LOW → button active
+- 220Ω limits LED current (~15mA at 3.3V)
+- 5kΩ pull-ups hold output HIGH at rest (HIGH = button not pressed)
 
 ### VL260 Display Protocol
 

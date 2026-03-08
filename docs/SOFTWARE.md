@@ -11,16 +11,16 @@
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                       main.cpp                          │
-│              Orchestrierung & Callbacks                  │
+│              Orchestrierung & Callbacks                 │
 ├──────────┬──────────┬──────────┬──────────┬─────────────┤
 │ VL260    │ Web      │ MQTT     │ WiFi     │ TestMode    │
 │Interface │Dashboard │ + HA     │Provision.│ (Debug)     │
 │          │          │Discovery │          │             │
 ├──────────┼──────────┼──────────┼──────────┼─────────────┤
-│ ISR      │ HTTP     │PubSub   │WiFi      │ Serial      │
-│ 7-Seg    │ Server   │Client   │Manager   │ CLI         │
-│ GPIO     │ REST API │LittleFS │Captive   │ Frame       │
-│          │ HTML/JS  │         │Portal    │ Injection   │
+│ ISR      │ HTTP     │PubSub    │WiFi      │ Serial      │
+│ 7-Seg    │ Server   │Client    │Manager   │ CLI         │
+│ GPIO     │ REST API │LittleFS  │Captive   │ Frame       │
+│          │ HTML/JS  │          │Portal    │ Injection   │
 └──────────┴──────────┴──────────┴──────────┴─────────────┘
      ▲            ▲         ▲          ▲           ▲
      │            │         │          │           │
@@ -217,6 +217,21 @@ HA Commands   ──MQTT──► mqttClient.onCommand    ──► spa.pressXxx
 | BUTTON_HOLD_TIMEOUT_MS | 10000 | ms Sicherheits-Release |
 | CHECKSUM_MASK | 0x4B | Prüfsummen-Bitmaske |
 | RECONNECT_INTERVAL_MS | 5000 | ms MQTT Reconnect |
+| HEARTBEAT_INTERVAL | 3000 | ms Pause zwischen Heartbeat-Blinks |
+| HEARTBEAT_BLINK | 100 | ms Dauer des Heartbeat-Blinks |
+| BUTTON_BLINK_DURATION | 300 | ms LED-Blink bei Tastendruck |
+
+### Status-LED / Heartbeat
+
+Die eingebaute LED des Wemos D1 Mini (D4 / GPIO2 = `LED_BUILTIN`) wird als System-Heartbeat genutzt:
+
+- **Heartbeat:** Alle 3 Sekunden ein kurzes 100ms-Blinken → System läuft normal
+- **Tastendruck:** 300ms-Blink wenn eine Taste simuliert wird (Warm/Cool/Light/Jets)
+- **Invertierte Logik:** `LOW = LED an`, `HIGH = LED aus` (ESP8266-Standard)
+
+**Warum D4/GPIO2 und nicht für Buttons?**
+
+D4/GPIO2 hat auf dem ESP8266 eine Sonderfunktion beim Bootvorgang: Der Pin muss beim Start **HIGH** sein – wird er beim Einschalten LOW gezogen, wechselt der ESP8266 in den UART-Flash-Programmiermodus und startet nicht normal. Die Optokoppler-Ausgänge haben 5kΩ Pull-Ups auf 5V und werden LOW wenn aktiv – das würde beim Einschalten zuverlässig einen Fehlboot auslösen. Deshalb ist D4 bewusst **nicht** für Tastensignale belegt und wird stattdessen als Status-LED verwendet.
 
 ---
 
@@ -233,10 +248,10 @@ HA Commands   ──MQTT──► mqttClient.onCommand    ──► spa.pressXxx
 │Interface │Dashboard │ + HA     │Provision.│ (Debug)     │
 │          │          │Discovery │          │             │
 ├──────────┼──────────┼──────────┼──────────┼─────────────┤
-│ ISR      │ HTTP     │PubSub   │WiFi      │ Serial      │
-│ 7-Seg    │ Server   │Client   │Manager   │ CLI         │
-│ GPIO     │ REST API │LittleFS │Captive   │ Frame       │
-│          │ HTML/JS  │         │Portal    │ Injection   │
+│ ISR      │ HTTP     │PubSub    │WiFi      │ Serial      │
+│ 7-Seg    │ Server   │Client    │Manager   │ CLI         │
+│ GPIO     │ REST API │LittleFS  │Captive   │ Frame       │
+│          │ HTML/JS  │          │Portal    │ Injection   │
 └──────────┴──────────┴──────────┴──────────┴─────────────┘
      ▲            ▲         ▲          ▲           ▲
      │            │         │          │           │
@@ -433,3 +448,18 @@ HA Commands   ──MQTT──► mqttClient.onCommand    ──► spa.pressXxx
 | BUTTON_HOLD_TIMEOUT_MS | 10000 | ms safety release |
 | CHECKSUM_MASK | 0x4B | Checksum bit mask |
 | RECONNECT_INTERVAL_MS | 5000 | ms MQTT reconnect |
+| HEARTBEAT_INTERVAL | 3000 | ms pause between heartbeat blinks |
+| HEARTBEAT_BLINK | 100 | ms duration of heartbeat blink |
+| BUTTON_BLINK_DURATION | 300 | ms LED blink on button press |
+
+### Status LED / Heartbeat
+
+The Wemos D1 Mini's built-in LED (D4 / GPIO2 = `LED_BUILTIN`) is used as a system heartbeat:
+
+- **Heartbeat:** Short 100ms blink every 3 seconds → system running normally
+- **Button press:** 300ms blink whenever a button is simulated (Warm/Cool/Light/Jets)
+- **Inverted logic:** `LOW = LED on`, `HIGH = LED off` (ESP8266 standard)
+
+**Why D4/GPIO2 and not for buttons?**
+
+D4/GPIO2 has a special boot-time function on the ESP8266: the pin must be **HIGH** during power-up — if it is pulled LOW at startup, the ESP8266 enters UART flash programming mode and does not boot normally. The optocoupler outputs have 5kΩ pull-ups to 5V and go LOW when active, which would reliably trigger a failed boot on every power-on. D4 is therefore deliberately **not** used for button signals and serves as the status LED instead.

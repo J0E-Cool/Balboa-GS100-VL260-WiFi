@@ -51,7 +51,7 @@ Im Browser die IP-Adresse des ESP eingeben: `http://192.168.x.x/`
 
 ### Web-Dashboard
 
-<img src="../extras/docs/VL100.jpg" width="300" align="right">
+<img src="../extras/docs/BalboaSpaControlWebUI.png" width="300" align="right">
 
 #### Anzeige-Boxen
 
@@ -101,7 +101,7 @@ Als Broker empfehlen wir die **Mosquitto** Add-on für Home Assistant:
 1. Dashboard öffnen: `http://<ESP-IP>/`
 2. Unten auf **"MQTT-Einstellungen"** klicken (oder direkt `http://<ESP-IP>/mqtt`)
 3. Formular ausfüllen:
-   - **Broker:** IP-Adresse von Home Assistant (z.B. `192.168.178.50`)
+   - **Broker:** IP-Adresse von Home Assistant (z.B. `192.168.1.10`)
    - **Port:** `1883` (Standard)
    - **Benutzer:** MQTT-Benutzername (optional)
    - **Passwort:** MQTT-Passwort (optional)
@@ -268,6 +268,8 @@ Enter the ESP's IP address in a browser: `http://192.168.x.x/`
 
 ### Web Dashboard
 
+<img src="../extras/docs/BalboaSpaControlWebUI.png" width="300" align="right">
+
 #### Display Boxes
 
 | Box | Color | Meaning |
@@ -316,7 +318,7 @@ We recommend the **Mosquitto** add-on for Home Assistant:
 1. Open dashboard: `http://<ESP-IP>/`
 2. Click **"MQTT Settings"** at the bottom (or directly `http://<ESP-IP>/mqtt`)
 3. Fill in the form:
-   - **Broker:** IP address of Home Assistant (e.g., `192.168.178.50`)
+   - **Broker:** IP address of Home Assistant (e.g., `192.168.1.10`)
    - **Port:** `1883` (default)
    - **User:** MQTT username (optional)
    - **Password:** MQTT password (optional)

@@ -36,3 +36,5 @@ SESSION_*.md
 # Backups
 *.tar.gz
 *_backup_*
+test/test_runner
+*.lck

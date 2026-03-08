@@ -255,7 +255,7 @@ void BalboaWebDashboard::handleMqttConfigPage() {
         "<div id='conn-status' style='margin-bottom:15px'></div>"
         "<form id='mqtt-form'>"
         "<label>Broker IP / Hostname</label>"
-        "<input type='text' id='broker' placeholder='192.168.178.xxx'>"
+        "<input type='text' id='broker' placeholder='192.168.1.xxx'>"
         "<label>Port</label>"
         "<input type='number' id='port' value='1883' placeholder='1883'>"
         "<label>Benutzer (optional)</label>"

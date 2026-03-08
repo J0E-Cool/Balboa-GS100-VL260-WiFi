@@ -1,11 +1,48 @@
 
-This directory is intended for PlatformIO Test Runner and project tests.
+# Unit Tests
 
-Unit Testing is a software testing method by which individual units of
-source code, sets of one or more MCU program modules together with associated
-control data, usage procedures, and operating procedures, are tested to
-determine whether they are fit for use. Unit testing finds problems early
-in the development cycle.
+[English](#english) | [Deutsch](#deutsch)
 
-More information about PlatformIO Unit Testing:
-- https://docs.platformio.org/en/latest/advanced/unit-testing/index.html
+---
+
+## Deutsch
+
+Diese Tests laufen nativ auf dem Host (Linux/macOS/Windows) – kein ESP8266 nötig.
+Sie sind reines C++17 ohne Arduino-Abhängigkeiten.
+
+### Tests ausführen
+
+```bash
+cd test
+g++ -std=c++17 *.cpp -o test_runner && ./test_runner
+```
+
+### Dateien
+
+| Datei | Inhalt |
+|-------|--------|
+| `test_runner.h/cpp` | Minimales Test-Framework (REGISTER_TEST, Assert) |
+| `test_frames.h/cpp` | Realistische Frame-Datensätze aus dem VL260-Protokoll |
+| `test_balboa_interface.cpp` | Unit-Tests: Checksummen, Temperatur-Dekodierung, Set-Mode-Erkennung, Sensor-States |
+
+---
+
+## English
+
+These tests run natively on the host machine (Linux/macOS/Windows) – no ESP8266 required.
+Pure C++17 with no Arduino dependencies.
+
+### Running tests
+
+```bash
+cd test
+g++ -std=c++17 *.cpp -o test_runner && ./test_runner
+```
+
+### Files
+
+| File | Contents |
+|------|----------|
+| `test_runner.h/cpp` | Minimal test framework (REGISTER_TEST, Assert) |
+| `test_frames.h/cpp` | Realistic frame datasets from the VL260 protocol |
+| `test_balboa_interface.cpp` | Unit tests: checksums, temperature decoding, set-mode detection, sensor states |
