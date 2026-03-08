@@ -126,7 +126,8 @@ void BalboaVL260_Interface::loop() {
     // nach 120s temperatureFromSpa zurücksetzen (Display zeigt nur Modus-Text)
     if (state.temperatureFromSpa && lastStableTempTime > 0 && (now - lastStableTempTime >= TEMP_STALE_TIMEOUT_MS)) {
         state.temperatureFromSpa = false;
-        if (debugEnabled) Serial.println("[Temp] Keine Temperatur seit 120s → temperatureFromSpa=false");
+        consecutiveTempFrames = 0;
+        if (debugEnabled) Serial.println("[Temp] Keine Temperatur seit 15s → temperatureFromSpa=false");
     }
 }
 
@@ -273,15 +274,21 @@ void BalboaVL260_Interface::decodeFrame() {
         if (updateStability(candidateTemp, lastCandidateTemp, tempStability)) {
             state.lastTemperature = candidateTemp;
             state.temperatureValid = true;
-            state.temperatureFromSpa = true;  // Mark that we received temperature from spa
             lastStableTempTime = millis();     // Reset staleness timer
+            // Erst nach genügend aufeinanderfolgenden stabilen Frames vertrauen
+            if (consecutiveTempFrames < 65535) consecutiveTempFrames++;
+            if (consecutiveTempFrames >= TEMP_TRUST_THRESHOLD) {
+                state.temperatureFromSpa = true;
+            }
         }
     } else if (inSetModeDetected) {
+        consecutiveTempFrames = 0;  // Reset bei Nicht-Temp-Frames
         // Reset stability counter so we don't accidentally publish the set-temp value
         tempStability = 0;
         lastCandidateTemp = -1;
         state.temperatureValid = false;
     } else {
+        consecutiveTempFrames = 0;  // Reset bei Nicht-Temp-Frames
         state.temperatureValid = false;
     }
 

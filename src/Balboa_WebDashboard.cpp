@@ -3,6 +3,7 @@
  */
 
 #include "Balboa_WebDashboard.h"
+#include "Balboa_MQTT.h"
 
 BalboaWebDashboard::BalboaWebDashboard(uint16_t port) : server(port) {
 }
@@ -21,6 +22,9 @@ void BalboaWebDashboard::begin() {
     server.on("/api/mode/eco", [this]() { handleButtonPress("MODE_ECO"); });
     server.on("/api/mode/standard", [this]() { handleButtonPress("MODE_STANDARD"); });
     server.on("/api/mode/sleep", [this]() { handleButtonPress("MODE_SLEEP"); });
+    server.on("/mqtt", [this]() { handleMqttConfigPage(); });
+    server.on("/api/mqtt/config", HTTP_GET, [this]() { handleMqttConfig(); });
+    server.on("/api/mqtt/config", HTTP_POST, [this]() { handleMqttConfigSave(); });
     server.onNotFound([this]() { handleNotFound(); });
     
     server.begin();
@@ -41,11 +45,7 @@ void BalboaWebDashboard::stop() {
 
 String BalboaWebDashboard::getStatusJSON() const {
     String json = "{";
-    if (tempFromSpa) {
-        json += "\"temperature\":" + String((int)currentTemp) + ",";
-    } else {
-        json += "\"temperature\":\"-\",";
-    }
+    json += "\"temperature\":" + String((int)currentTemp) + ",";
     json += "\"targetTemperature\":" + String((int)targetTemp) + ",";
     json += "\"tempFromSpa\":" + String(tempFromSpa ? "true" : "false") + ",";
     json += "\"heater\":" + String(heater ? "true" : "false") + ",";
@@ -121,6 +121,7 @@ void BalboaWebDashboard::handleRoot() {
         "<button class='btn-mode btn-mode-eco' onclick='setMode(\"eco\")'>🌱<br>ECO</button>"
         "<button class='btn-mode btn-mode-std' onclick='setMode(\"standard\")'>⚡<br>STANDARD</button>"
         "</div>"
+        "<div style='margin-top:15px'><a href='/mqtt' style='color:#888;font-size:13px'>⚙️ MQTT Einstellungen</a></div>"
         "</div>"
         "<script>"
         "var targetTemp=26;"
@@ -145,7 +146,10 @@ void BalboaWebDashboard::handleRoot() {
         "fetch('/api/status')"
         ".then(r=>r.json())"
         ".then(d=>{"
-        "document.getElementById('temp').innerText=d.tempFromSpa?parseInt(d.temperature)+'°C':'--°C';"
+        "var te=document.getElementById('temp');"
+        "if(d.tempFromSpa){te.innerText=parseInt(d.temperature)+'°C';te.style.color='#00d4ff';}"
+        "else if(d.temperature>0){te.innerText='~'+parseInt(d.temperature)+'°C';te.style.color='#ff8800';}"
+        "else{te.innerText='--°C';te.style.color='#666';}"
         "targetTemp=parseInt(d.targetTemperature);"
         "document.getElementById('target').innerText=targetTemp+'°C';"
         "document.getElementById('hw-display').innerText=d.hwDisplay||'--';"
@@ -179,6 +183,120 @@ void BalboaWebDashboard::handleButtonPress(const String& button) {
     if (buttonCallback) {
         buttonCallback(button);
     }
+}
+
+void BalboaWebDashboard::handleMqttConfig() {
+    if (!mqttClient) {
+        server.send(500, "application/json", "{\"error\":\"MQTT not available\"}");
+        return;
+    }
+    const MqttConfig& cfg = mqttClient->getConfig();
+    String json = "{";
+    json += "\"broker\":\"" + cfg.broker + "\",";
+    json += "\"port\":" + String(cfg.port) + ",";
+    json += "\"user\":\"" + cfg.user + "\",";
+    json += "\"configured\":" + String(cfg.configured ? "true" : "false") + ",";
+    json += "\"connected\":" + String(mqttClient->isConnected() ? "true" : "false");
+    json += "}";
+    server.send(200, "application/json", json);
+}
+
+void BalboaWebDashboard::handleMqttConfigSave() {
+    if (!mqttClient) {
+        server.send(500, "application/json", "{\"error\":\"MQTT not available\"}");
+        return;
+    }
+    String broker = server.arg("broker");
+    String portStr = server.arg("port");
+    String user = server.arg("user");
+    String pass = server.arg("pass");
+
+    broker.trim();
+    if (broker.length() == 0) {
+        server.send(400, "application/json", "{\"error\":\"Broker IP required\"}");
+        return;
+    }
+    uint16_t port = portStr.length() > 0 ? (uint16_t)portStr.toInt() : 1883;
+    if (port == 0) port = 1883;
+
+    if (mqttClient->saveConfig(broker, port, user, pass)) {
+        server.send(200, "application/json", "{\"ok\":true}");
+        Serial.println("[WebDashboard] MQTT config saved, reconnecting...");
+        mqttClient->begin();  // Reload config and connect
+    } else {
+        server.send(500, "application/json", "{\"error\":\"Save failed\"}");
+    }
+}
+
+void BalboaWebDashboard::handleMqttConfigPage() {
+    String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<title>MQTT Einstellungen</title>"
+        "<style>"
+        "body{font-family:Arial,sans-serif;background:#1a1a2e;color:#eee;margin:0;padding:20px;text-align:center}"
+        ".container{max-width:500px;margin:0 auto;background:#16213e;border-radius:15px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,0.5)}"
+        "h1{color:#0f3460;margin:0 0 20px 0}"
+        "label{display:block;text-align:left;margin:12px 0 4px;color:#aaa;font-size:13px}"
+        "input{width:100%;padding:10px;border-radius:8px;border:1px solid #0f3460;background:#0a0a1a;color:#eee;font-size:16px;box-sizing:border-box}"
+        ".btn-save{display:inline-block;margin-top:20px;padding:12px 40px;font-size:18px;font-weight:bold;"
+        "border:none;border-radius:10px;cursor:pointer;background:linear-gradient(145deg,#00d4ff,#0099cc);color:#000}"
+        ".btn-save:hover{opacity:0.8}"
+        ".status{margin-top:15px;padding:10px;border-radius:5px;font-size:14px}"
+        ".status-ok{background:#0f3460;color:#00ff88}"
+        ".status-err{background:#3d0000;color:#ff4444}"
+        ".status-wait{background:#0f3460;color:#ffd700}"
+        "a{color:#00d4ff;text-decoration:none}"
+        ".indicator{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}"
+        ".ind-on{background:#00ff88}"
+        ".ind-off{background:#ff4444}"
+        "</style></head><body>"
+        "<div class='container'>"
+        "<h1>⚙️ MQTT Einstellungen</h1>"
+        "<div id='conn-status' style='margin-bottom:15px'></div>"
+        "<form id='mqtt-form'>"
+        "<label>Broker IP / Hostname</label>"
+        "<input type='text' id='broker' placeholder='192.168.178.xxx'>"
+        "<label>Port</label>"
+        "<input type='number' id='port' value='1883' placeholder='1883'>"
+        "<label>Benutzer (optional)</label>"
+        "<input type='text' id='user' placeholder='mqtt_user'>"
+        "<label>Passwort (optional)</label>"
+        "<input type='password' id='pass' placeholder='mqtt_pass'>"
+        "<button type='submit' class='btn-save'>💾 Speichern</button>"
+        "</form>"
+        "<div id='msg' class='status' style='display:none'></div>"
+        "<div style='margin-top:20px'><a href='/'>← Zurück zum Dashboard</a></div>"
+        "</div>"
+        "<script>"
+        "function loadCfg(){"
+        "fetch('/api/mqtt/config').then(r=>r.json()).then(d=>{"
+        "if(d.broker)document.getElementById('broker').value=d.broker;"
+        "if(d.port)document.getElementById('port').value=d.port;"
+        "if(d.user)document.getElementById('user').value=d.user;"
+        "var cs=document.getElementById('conn-status');"
+        "if(d.configured){"
+        "cs.innerHTML='<span class=\"indicator '+(d.connected?'ind-on':'ind-off')+'\"></span>'+"
+        "(d.connected?'Verbunden mit '+d.broker:'Nicht verbunden – Broker: '+d.broker);"
+        "}else{cs.innerHTML='<span class=\"indicator ind-off\"></span>Nicht konfiguriert';}"
+        "}).catch(e=>console.error(e));}"
+        "document.getElementById('mqtt-form').onsubmit=function(e){"
+        "e.preventDefault();"
+        "var msg=document.getElementById('msg');"
+        "msg.style.display='block';msg.className='status status-wait';msg.innerText='Speichere...';"
+        "var fd=new FormData();"
+        "fd.append('broker',document.getElementById('broker').value);"
+        "fd.append('port',document.getElementById('port').value);"
+        "fd.append('user',document.getElementById('user').value);"
+        "fd.append('pass',document.getElementById('pass').value);"
+        "fetch('/api/mqtt/config',{method:'POST',body:fd})"
+        ".then(r=>r.json()).then(d=>{"
+        "if(d.ok){msg.className='status status-ok';msg.innerText='✓ Gespeichert! Verbinde...';setTimeout(loadCfg,3000);}"
+        "else{msg.className='status status-err';msg.innerText='❌ '+d.error;}"
+        "}).catch(e=>{msg.className='status status-err';msg.innerText='❌ Fehler: '+e;});"
+        "};"
+        "loadCfg();"
+        "</script></body></html>";
+    server.send(200, "text/html", html);
 }
 
 void BalboaWebDashboard::handleNotFound() {

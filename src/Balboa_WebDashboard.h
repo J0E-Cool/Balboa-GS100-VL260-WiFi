@@ -10,6 +10,8 @@
 #include <Arduino.h>
 #include <ESP8266WebServer.h>
 
+class Balboa_MQTT;  // Forward declaration
+
 class BalboaWebDashboard {
 public:
     BalboaWebDashboard(uint16_t port = 80);
@@ -17,6 +19,9 @@ public:
     void begin();
     void loop();
     void stop();
+    
+    // Link to MQTT client for config management
+    void setMqttClient(Balboa_MQTT* mqtt) { mqttClient = mqtt; }
     
     // Update current state
     void setTemperature(float temp) { currentTemp = temp; }
@@ -43,6 +48,7 @@ private:
     ESP8266WebServer server;
     bool running = false;
     ButtonCallback buttonCallback = nullptr;
+    Balboa_MQTT* mqttClient = nullptr;
     
     // Current state
     float currentTemp = 0.0f;
@@ -60,6 +66,9 @@ private:
     void handleStatus();
     void handleNotFound();
     void handleButtonPress(const String& button);
+    void handleMqttConfig();
+    void handleMqttConfigSave();
+    void handleMqttConfigPage();
 };
 
 #endif // BALBOA_WEB_DASHBOARD_H

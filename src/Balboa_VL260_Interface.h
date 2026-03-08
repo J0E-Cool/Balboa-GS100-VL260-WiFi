@@ -242,7 +242,9 @@ private:
 
     // Temperature staleness: reset temperatureFromSpa if no temp frame for a while
     uint32_t lastStableTempTime = 0;
-    static constexpr uint32_t TEMP_STALE_TIMEOUT_MS = 120000;  // 120s ohne Temp → stale
+    static constexpr uint32_t TEMP_STALE_TIMEOUT_MS = 15000;  // 15s ohne Temp → stale
+    uint16_t consecutiveTempFrames = 0;  // Zähler für aufeinanderfolgende Temp-Frames
+    static constexpr uint16_t TEMP_TRUST_THRESHOLD = 10;  // 10 stabile Temp-Frames bevor tempFromSpa=true
     
     // Hold state (long-press for WARM/COOL)
     // Idle:  GPIO OUTPUT LOW  (Optokoppler aus  → PCB sieht GND = Taste nicht gedrückt)

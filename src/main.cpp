@@ -3,6 +3,7 @@
 #include "Balboa_TestMode.h"
 #include "Balboa_WiFiProvisioning.h"
 #include "Balboa_WebDashboard.h"
+#include "Balboa_MQTT.h"
 #include "config.h"
 
 /**
@@ -28,6 +29,7 @@ BalboaVL260_Interface spa(PIN_CLK, PIN_DATA, PIN_WARM, PIN_COOL, PIN_LIGHT, PIN_
 BalboaTestMode testMode;
 BalboaWiFiProvisioning wifiProvisioning;
 BalboaWebDashboard dashboard(80);
+Balboa_MQTT mqttClient;
 
 // LED Status
 unsigned long lastHeartbeat = 0;
@@ -67,6 +69,42 @@ void setup() {
     Serial.println("[System] Initializing WebDashboard...");
     dashboard.begin();
     
+    // Initialize MQTT for Home Assistant
+    Serial.println("[System] Initializing MQTT...");
+    mqttClient.begin();  // Loads config from LittleFS, connects if configured
+
+    // Link MQTT client to WebDashboard for config page
+    dashboard.setMqttClient(&mqttClient);
+
+    // MQTT command handler (reuses same logic as WebDashboard buttons)
+    mqttClient.onCommand([&](const String& cmd) {
+        Serial.println("[MQTT] Command: " + cmd);
+        if (cmd.startsWith("TARGET_TEMP:")) {
+            int temp = cmd.substring(12).toInt();
+            if (temp >= 26 && temp <= 40) {
+                int current = spa.getManualTargetTemperature();
+                int diff = temp - current;
+                Serial.println("[MQTT] Zieltemp: " + String(current) + " → " + String(temp) + " (" + String(diff) + " Schritte)");
+                for (int i = 0; i < abs(diff); i++) {
+                    if (diff > 0) { spa.increaseTargetTemp(); spa.pressWarm(); }
+                    else { spa.decreaseTargetTemp(); spa.pressCool(); }
+                    delay(300);
+                }
+            }
+        } else if (dashboard.isRunning()) {
+            // Reuse the existing button handler for LIGHT, JETS, MODE_*
+            dashboard.onButtonPress(nullptr);  // temporarily clear to avoid recursion
+            // Directly handle via spa
+            String btn = cmd;
+            btn.toUpperCase();
+            if (btn == "LIGHT") { spa.pressLight(); }
+            else if (btn == "JETS") { spa.pressJets(); }
+            else if (btn == "MODE_ECO") { spa.setEco(); }
+            else if (btn == "MODE_SLEEP") { spa.setSleep(); }
+            else if (btn == "MODE_STANDARD") { spa.setStandard(); }
+        }
+    });
+
     // Connect WebDashboard buttons to Balboa interface
     dashboard.onButtonPress([&](const String& button) {
         Serial.println("[System] Button pressed via WebDashboard: '" + button + "'");
@@ -150,43 +188,51 @@ void setup() {
         Serial.println("[CALLBACK] Temperature changed: " + String(temp) + "°C");
         dashboard.setTemperature(temp);
         dashboard.setTempFromSpa(spa.isTemperatureFromSpa());
+        mqttClient.publishTemperature(temp);
     });
     
     spa.onLightStateChanged([](bool state) {
         Serial.println("[CALLBACK] Light: " + String(state ? "ON" : "OFF"));
         dashboard.setLight(state);
+        mqttClient.publishLight(state);
     });
     
     spa.onJetsStateChanged([](bool state) {
         Serial.println("[CALLBACK] Jets: " + String(state ? "ON" : "OFF"));
         dashboard.setJets(state);
+        mqttClient.publishJets(state);
     });
     
     spa.onHeaterStateChanged([](bool state) {
         Serial.println("[CALLBACK] Heater: " + String(state ? "ON" : "OFF"));
         dashboard.setHeater(state);
+        mqttClient.publishHeater(state);
     });
     
     spa.onStatusMessageChanged([](const String& message) {
         Serial.println("[CALLBACK] Status message: " + message);
         dashboard.setStatusMessage(message);
+        mqttClient.publishStatus(message);
     });
     
     spa.onModeChanged([](SpaMode mode) {
         String modeStr = spa.modeToString(mode);
         Serial.println("[CALLBACK] Modus geändert: " + modeStr);
         dashboard.setMode(modeStr);
+        mqttClient.publishMode(modeStr);
     });
     
     // Register manual target temp callback
     spa.onManualTargetTempChanged([](int temp) {
         Serial.println("[CALLBACK] Manuelle Zieltemperatur: " + String(temp) + "°C");
         dashboard.setTargetTemperature(temp);
+        mqttClient.publishTargetTemperature(temp);
     });
 
-    // Update hardware display text in dashboard whenever it changes
+    // Update hardware display text in dashboard and MQTT
     spa.onDisplayTextChanged([](const String& txt) {
         dashboard.setHwDisplay(txt);
+        mqttClient.publishDisplay(txt);
     });
     
     // Print available commands
@@ -243,5 +289,6 @@ void loop() {
     // Process WebDashboard HTTP requests (only if WiFi connected)
     if (wifiProvisioning.isConnected()) {
         dashboard.loop();
+        mqttClient.loop();
     }
 }
