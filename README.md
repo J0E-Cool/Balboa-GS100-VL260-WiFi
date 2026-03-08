@@ -4,7 +4,7 @@ ESP8266-basierte WiFi-Steuerung für Balboa Whirlpool-Controller (GS100/VL260) m
 
 ESP8266-based WiFi control for Balboa spa controllers (GS100/VL260) with Home Assistant integration.
 
-<img src="extras/docs/balboa-gs100.jpg" width="350"> <img src="extras/docs/VL100.jpg" width="350">
+<img src="extras/docs/balboa-gs100.jpg" width="350"> <img src="extras/docs/VL260.jpg" width="350">
 
 ---
 
