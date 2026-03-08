@@ -766,7 +766,7 @@ VL260_DisplayState getState()
 **Purpose:** Interactive HTML-based control interface for spa via web browser
 
 **Access:**
-- **URL:** http://[ESP_IP]/ (e.g., http://192.168.178.195)
+- **URL:** http://[ESP_IP]/ (e.g., http://192.168.1.100)
 - **Port:** 80 (HTTP)
 - **Auto-refresh:** 2-second interval for status updates
 
