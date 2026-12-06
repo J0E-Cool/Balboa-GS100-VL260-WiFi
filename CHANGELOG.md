@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.2] - 2026-12-06
+
+### Added / Hinzugefügt
+- Sichtbare Firmware-Version im Web-Dashboard
+- Isoliertes `test_d1_mini`-Buildprofil mit separaten MQTT-Topics und Home-Assistant-Entitäten
+
+### Fixed / Behoben
+- HA-Temperatursollwert wird sofort einmal veröffentlicht; Zwischenwerte einer Tastensequenz werden unterdrückt
+
 ## [1.0.1] - 2026-12-06
 
 ### Added / Hinzugefügt

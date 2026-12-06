@@ -39,6 +39,7 @@ const unsigned long HEARTBEAT_BLINK = 100;
 bool ledBlinking = false;
 unsigned long ledBlinkStart = 0;
 const unsigned long BUTTON_BLINK_DURATION = 300;
+int pendingMqttTargetTemp = 0;
 
 // Passive Modus-Erkennung läuft automatisch in spa.loop()
 
@@ -86,11 +87,16 @@ void setup() {
                 int current = spa.getManualTargetTemperature();
                 int diff = temp - current;
                 Serial.println("[MQTT] Zieltemp: " + String(current) + " → " + String(temp) + " (" + String(diff) + " Schritte)");
+
+                pendingMqttTargetTemp = temp;
+                spa.setManualTargetTemperature(temp);
                 for (int i = 0; i < abs(diff); i++) {
-                    if (diff > 0) { spa.increaseTargetTemp(); spa.pressWarm(); }
-                    else { spa.decreaseTargetTemp(); spa.pressCool(); }
+                    if (diff > 0) spa.pressWarm();
+                    else spa.pressCool();
                     delay(300);
                 }
+                spa.setManualTargetTemperature(temp);
+                pendingMqttTargetTemp = 0;
             }
         } else if (dashboard.isRunning()) {
             // Reuse the existing button handler for LIGHT, JETS, MODE_*
@@ -226,6 +232,7 @@ void setup() {
     // Register manual target temp callback
     spa.onManualTargetTempChanged([](int temp) {
         Serial.println("[CALLBACK] Manuelle Zieltemperatur: " + String(temp) + "°C");
+        if (pendingMqttTargetTemp != 0 && temp != pendingMqttTargetTemp) return;
         dashboard.setTargetTemperature(temp);
         mqttClient.publishTargetTemperature(temp);
     });

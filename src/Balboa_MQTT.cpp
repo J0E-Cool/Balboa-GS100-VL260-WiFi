@@ -120,20 +120,20 @@ void Balboa_MQTT::reconnect() {
     bool ok;
     if (config.user.length() > 0 && config.pass.length() > 0) {
         ok = mqtt.connect(clientId.c_str(), config.user.c_str(), config.pass.c_str(),
-                          "balboa/status", 0, true, "offline");
+                          MQTT_TOPIC_ROOT "/status", 0, true, "offline");
     } else {
-        ok = mqtt.connect(clientId.c_str(), "balboa/status", 0, true, "offline");
+        ok = mqtt.connect(clientId.c_str(), MQTT_TOPIC_ROOT "/status", 0, true, "offline");
     }
 
     if (ok) {
         Serial.println(" verbunden!");
-        mqtt.publish("balboa/status", "online", true);
+        mqtt.publish(MQTT_TOPIC_ROOT "/status", "online", true);
 
         // Subscribe to command topics
-        mqtt.subscribe("balboa/cmd/light/set");
-        mqtt.subscribe("balboa/cmd/jets/set");
-        mqtt.subscribe("balboa/cmd/mode/set");
-        mqtt.subscribe("balboa/cmd/target_temp/set");
+        mqtt.subscribe(MQTT_TOPIC_ROOT "/cmd/light/set");
+        mqtt.subscribe(MQTT_TOPIC_ROOT "/cmd/jets/set");
+        mqtt.subscribe(MQTT_TOPIC_ROOT "/cmd/mode/set");
+        mqtt.subscribe(MQTT_TOPIC_ROOT "/cmd/target_temp/set");
 
         // Publish HA auto-discovery (once per connect)
         publishDiscovery();
@@ -152,19 +152,19 @@ void Balboa_MQTT::publishDiscovery() {
     String climatePayload =
         "{"
         "\"name\":\"Whirlpool\","
-        "\"unique_id\":\"balboa_spa_climate\","
-        "\"temp_cmd_t\":\"balboa/cmd/target_temp/set\","
-        "\"temp_stat_t\":\"balboa/state/target_temp\","
-        "\"curr_temp_t\":\"balboa/state/temperature\","
-        "\"mode_cmd_t\":\"balboa/cmd/mode/set\","
-        "\"mode_stat_t\":\"balboa/state/mode_ha\","
+        "\"unique_id\":\"" MQTT_NODE_ID "_climate\","
+        "\"temp_cmd_t\":\"" MQTT_TOPIC_ROOT "/cmd/target_temp/set\","
+        "\"temp_stat_t\":\"" MQTT_TOPIC_ROOT "/state/target_temp\","
+        "\"curr_temp_t\":\"" MQTT_TOPIC_ROOT "/state/temperature\","
+        "\"mode_cmd_t\":\"" MQTT_TOPIC_ROOT "/cmd/mode/set\","
+        "\"mode_stat_t\":\"" MQTT_TOPIC_ROOT "/state/mode_ha\","
         "\"modes\":[\"off\",\"heat\"],"
         "\"min_temp\":26,"
         "\"max_temp\":40,"
         "\"temp_step\":1,"
         "\"temp_unit\":\"C\","
-        "\"avty_t\":\"balboa/status\","
-        "\"dev\":{\"ids\":[\"balboa_gs100\"],\"name\":\"Balboa GS100 Spa\","
+        "\"avty_t\":\"" MQTT_TOPIC_ROOT "/status\","
+        "\"dev\":{\"ids\":[\"" MQTT_DEVICE_ID "\"],\"name\":\"Balboa GS100 Spa\","
                   "\"mf\":\"Balboa\",\"mdl\":\"GS100/VL260\","
                   "\"sw\":\"" FIRMWARE_VERSION "\"}"
         "}";
@@ -172,44 +172,44 @@ void Balboa_MQTT::publishDiscovery() {
 
     // --- Light switch ---
     publishDiscoveryEntity("switch", "light", "Spa Licht",
-        "\"cmd_t\":\"balboa/cmd/light/set\","
-        "\"stat_t\":\"balboa/state/light\","
+        "\"cmd_t\":\"" MQTT_TOPIC_ROOT "/cmd/light/set\","
+        "\"stat_t\":\"" MQTT_TOPIC_ROOT "/state/light\","
         "\"pl_on\":\"ON\",\"pl_off\":\"OFF\","
         "\"icon\":\"mdi:lightbulb\"");
 
     // --- Jets switch ---
     publishDiscoveryEntity("switch", "jets", "Spa Jets",
-        "\"cmd_t\":\"balboa/cmd/jets/set\","
-        "\"stat_t\":\"balboa/state/jets\","
+        "\"cmd_t\":\"" MQTT_TOPIC_ROOT "/cmd/jets/set\","
+        "\"stat_t\":\"" MQTT_TOPIC_ROOT "/state/jets\","
         "\"pl_on\":\"ON\",\"pl_off\":\"OFF\","
         "\"icon\":\"mdi:hot-tub\"");
 
     // --- Heater binary sensor ---
     publishDiscoveryEntity("binary_sensor", "heater", "Spa Heizung",
-        "\"stat_t\":\"balboa/state/heater\","
+        "\"stat_t\":\"" MQTT_TOPIC_ROOT "/state/heater\","
         "\"pl_on\":\"ON\",\"pl_off\":\"OFF\","
         "\"dev_cla\":\"heat\"");
 
     // --- Mode sensor ---
     publishDiscoveryEntity("sensor", "mode", "Spa Modus",
-        "\"stat_t\":\"balboa/state/mode\","
+        "\"stat_t\":\"" MQTT_TOPIC_ROOT "/state/mode\","
         "\"icon\":\"mdi:thermostat\"");
 
     // --- Display sensor ---
     publishDiscoveryEntity("sensor", "display", "Spa Display",
-        "\"stat_t\":\"balboa/state/display\","
+        "\"stat_t\":\"" MQTT_TOPIC_ROOT "/state/display\","
         "\"icon\":\"mdi:monitor\"");
 
     // --- Temperature sensor ---
     publishDiscoveryEntity("sensor", "temperature", "Spa Wassertemperatur",
-        "\"stat_t\":\"balboa/state/temperature\","
+        "\"stat_t\":\"" MQTT_TOPIC_ROOT "/state/temperature\","
         "\"unit_of_meas\":\"°C\","
         "\"dev_cla\":\"temperature\"");
 
     // --- Mode select ---
     publishDiscoveryEntity("select", "mode_select", "Spa Modus Auswahl",
-        "\"cmd_t\":\"balboa/cmd/mode/set\","
-        "\"stat_t\":\"balboa/state/mode\","
+        "\"cmd_t\":\"" MQTT_TOPIC_ROOT "/cmd/mode/set\","
+        "\"stat_t\":\"" MQTT_TOPIC_ROOT "/state/mode\","
         "\"options\":[\"ECO\",\"SLEEP\",\"STANDARD\"],"
         "\"icon\":\"mdi:format-list-bulleted\"");
 
@@ -222,10 +222,10 @@ void Balboa_MQTT::publishDiscoveryEntity(const char* component, const char* obje
     String topic = String(PREFIX) + "/" + component + "/" + NODE_ID + "_" + objectId + "/config";
     String payload =
         "{\"name\":\"" + String(name) + "\","
-        "\"unique_id\":\"balboa_" + String(objectId) + "\","
+        "\"unique_id\":\"" + String(MQTT_ENTITY_ID_PREFIX) + String(objectId) + "\","
         + String(jsonExtra) + ","
-        "\"avty_t\":\"balboa/status\","
-        "\"dev\":{\"ids\":[\"balboa_gs100\"],\"name\":\"Balboa GS100 Spa\","
+        "\"avty_t\":\"" MQTT_TOPIC_ROOT "/status\","
+        "\"dev\":{\"ids\":[\"" MQTT_DEVICE_ID "\"],\"name\":\"Balboa GS100 Spa\","
                   "\"mf\":\"Balboa\",\"mdl\":\"GS100/VL260\","
                   "\"sw\":\"" FIRMWARE_VERSION "\"}"
         "}";
@@ -236,50 +236,50 @@ void Balboa_MQTT::publishDiscoveryEntity(const char* component, const char* obje
 
 void Balboa_MQTT::publishTemperature(float temp) {
     if (!mqtt.connected()) return;
-    mqtt.publish("balboa/state/temperature", String((int)temp).c_str(), true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/temperature", String((int)temp).c_str(), true);
 }
 
 void Balboa_MQTT::publishTargetTemperature(int temp) {
     if (!mqtt.connected()) return;
-    mqtt.publish("balboa/state/target_temp", String(temp).c_str(), true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/target_temp", String(temp).c_str(), true);
 }
 
 void Balboa_MQTT::publishHeater(bool on) {
     if (!mqtt.connected()) return;
-    mqtt.publish("balboa/state/heater", on ? "ON" : "OFF", true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/heater", on ? "ON" : "OFF", true);
 }
 
 void Balboa_MQTT::publishJets(bool on) {
     if (!mqtt.connected()) return;
-    mqtt.publish("balboa/state/jets", on ? "ON" : "OFF", true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/jets", on ? "ON" : "OFF", true);
 }
 
 void Balboa_MQTT::publishLight(bool on) {
     if (!mqtt.connected()) return;
-    mqtt.publish("balboa/state/light", on ? "ON" : "OFF", true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/light", on ? "ON" : "OFF", true);
 }
 
 void Balboa_MQTT::publishMode(const String& mode) {
     if (!mqtt.connected()) return;
-    mqtt.publish("balboa/state/mode", mode.c_str(), true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/mode", mode.c_str(), true);
     // For climate entity: map spa mode to HA climate modes
     // ECO/SLEEP/STANDARD → "heat" (spa is always heating towards target)
-    mqtt.publish("balboa/state/mode_ha", "heat", true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/mode_ha", "heat", true);
 }
 
 void Balboa_MQTT::publishDisplay(const String& text) {
     if (!mqtt.connected()) return;
-    mqtt.publish("balboa/state/display", text.c_str(), true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/display", text.c_str(), true);
 }
 
 void Balboa_MQTT::publishStatus(const String& status) {
     if (!mqtt.connected()) return;
-    mqtt.publish("balboa/state/status_msg", status.c_str(), true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/status_msg", status.c_str(), true);
 }
 
 void Balboa_MQTT::publishTempFromSpa(bool valid) {
     if (!mqtt.connected()) return;
-    mqtt.publish("balboa/state/temp_valid", valid ? "true" : "false", true);
+    mqtt.publish(MQTT_TOPIC_ROOT "/state/temp_valid", valid ? "true" : "false", true);
 }
 
 // ============ Receive Commands ============
@@ -296,15 +296,15 @@ void Balboa_MQTT::mqttCallback(char* topic, byte* payload, unsigned int length) 
 
     Serial.println("[MQTT] Empfangen: " + t + " = " + msg);
 
-    if (t == "balboa/cmd/light/set") {
+    if (t == MQTT_TOPIC_ROOT "/cmd/light/set") {
         instance->commandCallback("LIGHT");
-    } else if (t == "balboa/cmd/jets/set") {
+    } else if (t == MQTT_TOPIC_ROOT "/cmd/jets/set") {
         instance->commandCallback("JETS");
-    } else if (t == "balboa/cmd/mode/set") {
+    } else if (t == MQTT_TOPIC_ROOT "/cmd/mode/set") {
         // ECO, SLEEP, STANDARD → MODE_ECO, MODE_SLEEP, MODE_STANDARD
         msg.toUpperCase();
         instance->commandCallback("MODE_" + msg);
-    } else if (t == "balboa/cmd/target_temp/set") {
+    } else if (t == MQTT_TOPIC_ROOT "/cmd/target_temp/set") {
         instance->commandCallback("TARGET_TEMP:" + msg);
     }
 }

@@ -7,6 +7,22 @@
 #include <LittleFS.h>
 #include <functional>
 
+#ifndef MQTT_TOPIC_ROOT
+#define MQTT_TOPIC_ROOT "balboa"
+#endif
+
+#ifndef MQTT_NODE_ID
+#define MQTT_NODE_ID "balboa_spa"
+#endif
+
+#ifndef MQTT_ENTITY_ID_PREFIX
+#define MQTT_ENTITY_ID_PREFIX "balboa_"
+#endif
+
+#ifndef MQTT_DEVICE_ID
+#define MQTT_DEVICE_ID "balboa_gs100"
+#endif
+
 struct MqttConfig {
     String broker;
     uint16_t port = 1883;
@@ -62,7 +78,10 @@ private:
 
     // Topics
     static constexpr const char* PREFIX = "homeassistant";
-    static constexpr const char* NODE_ID = "balboa_spa";
+    static constexpr const char* TOPIC_ROOT = MQTT_TOPIC_ROOT;
+    static constexpr const char* NODE_ID = MQTT_NODE_ID;
+    static constexpr const char* ENTITY_ID_PREFIX = MQTT_ENTITY_ID_PREFIX;
+    static constexpr const char* DEVICE_ID = MQTT_DEVICE_ID;
 
     void connectToBroker();
     void reconnect();

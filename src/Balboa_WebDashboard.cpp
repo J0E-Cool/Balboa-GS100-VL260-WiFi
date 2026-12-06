@@ -97,6 +97,7 @@ void BalboaWebDashboard::handleRoot() {
         "</style></head><body>"
         "<div class='container'>"
         "<h1>🌊 Balboa Spa Control</h1>"
+        "<div style='margin:-12px 0 14px;color:#888;font-size:12px'>Firmware v" FIRMWARE_VERSION "</div>"
         "<div class='status-box'>"
         "<div class='disp-row'>"
         "<div class='disp-box'><div class='disp-label'>Temperatur</div><div class='disp-val' id='temp'>--°C</div></div>"
