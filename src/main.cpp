@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <ArduinoOTA.h>
 #include "Balboa_VL260_Interface.h"
 #include "Balboa_TestMode.h"
 #include "Balboa_WiFiProvisioning.h"
@@ -40,6 +41,49 @@ bool ledBlinking = false;
 unsigned long ledBlinkStart = 0;
 const unsigned long BUTTON_BLINK_DURATION = 300;
 int pendingMqttTargetTemp = 0;
+
+#ifndef OTA_HOSTNAME
+#define OTA_HOSTNAME "balboa-gs100"
+#endif
+
+bool otaStarted = false;
+
+void setupOta() {
+    if (!wifiProvisioning.isConnected()) return;
+
+    if (sizeof(OTA_PASSWORD) <= 1) {
+        Serial.println("[OTA] Disabled: configure OTA_PASSWORD in src/config.h");
+        return;
+    }
+
+    ArduinoOTA.setHostname(OTA_HOSTNAME);
+    ArduinoOTA.setPassword(OTA_PASSWORD);
+    ArduinoOTA.onStart([]() {
+        Serial.println("[OTA] Update started");
+    });
+    ArduinoOTA.onEnd([]() {
+        Serial.println("\n[OTA] Update finished");
+    });
+    ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
+        static unsigned int lastPercent = 999;
+        const unsigned int percent = progress * 100 / total;
+        if (percent != lastPercent && percent % 10 == 0) {
+            Serial.printf("[OTA] Progress: %u%%\n", percent);
+            lastPercent = percent;
+        }
+    });
+    ArduinoOTA.onError([](ota_error_t error) {
+        Serial.printf("[OTA] Error[%u]\n", error);
+        if (error == OTA_AUTH_ERROR) Serial.println("[OTA] Authentication failed");
+        else if (error == OTA_BEGIN_ERROR) Serial.println("[OTA] Begin failed");
+        else if (error == OTA_CONNECT_ERROR) Serial.println("[OTA] Connect failed");
+        else if (error == OTA_RECEIVE_ERROR) Serial.println("[OTA] Receive failed");
+        else if (error == OTA_END_ERROR) Serial.println("[OTA] End failed");
+    });
+    ArduinoOTA.begin();
+    otaStarted = true;
+    Serial.println("[OTA] Ready: " OTA_HOSTNAME ".local");
+}
 
 // Passive Modus-Erkennung läuft automatisch in spa.loop()
 
@@ -293,6 +337,12 @@ void loop() {
     
     // Process WiFi provisioning and connections
     wifiProvisioning.loop();
+    if (!otaStarted && wifiProvisioning.isConnected()) {
+        setupOta();
+    }
+    if (otaStarted) {
+        ArduinoOTA.handle();
+    }
     
     // Process WebDashboard HTTP requests (only if WiFi connected)
     if (wifiProvisioning.isConnected()) {

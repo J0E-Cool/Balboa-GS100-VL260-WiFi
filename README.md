@@ -36,6 +36,16 @@ Dieses System ermöglicht die **Fernsteuerung und Überwachung** eines Balboa Wh
 4. **Web-Dashboard öffnen:** `http://<ESP-IP>/`
 5. **MQTT einrichten:** `http://<ESP-IP>/mqtt` → Broker-IP eingeben
 
+### Firmware über WLAN aktualisieren
+
+Die OTA-fähige Firmware muss **einmalig per USB** installiert werden. Danach `OTA_PASSWORD` privat in `src/config.h` setzen und verwenden:
+
+```bash
+./upload_ota.sh d1_mini 192.168.178.38
+```
+
+Das Skript baut die Firmware und lädt sie passwortgeschützt über WLAN hoch. Für das isolierte Testgerät: `./upload_ota.sh test_d1_mini`.
+
 ### Dokumentation
 
 | Dokument | Inhalt |
@@ -73,6 +83,16 @@ This system enables **remote control and monitoring** of a Balboa hot tub via Wi
 3. **Configure WiFi:** ESP creates a WiFi network "BalboaSpa-Setup" → connect → enter credentials
 4. **Open web dashboard:** `http://<ESP-IP>/`
 5. **Setup MQTT:** `http://<ESP-IP>/mqtt` → enter broker IP
+
+### Updating Firmware over Wi-Fi
+
+Install the OTA-enabled firmware **once over USB**. Then set `OTA_PASSWORD` privately in `src/config.h` and run:
+
+```bash
+./upload_ota.sh d1_mini 192.168.178.38
+```
+
+The script builds the firmware and uploads it over Wi-Fi with password authentication. For the isolated test device: `./upload_ota.sh test_d1_mini`.
 
 ### Documentation
 

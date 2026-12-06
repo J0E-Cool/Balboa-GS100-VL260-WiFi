@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.3] - 2026-12-06
+
+### Added / Hinzugefügt
+- Passwortgeschützte ArduinoOTA-Firmwareupdates mit mDNS-Hostname
+- `upload_ota.sh` für Build und WLAN-Upload des Produktions- oder Testgeräts
+
 ## [1.0.2] - 2026-12-06
 
 ### Added / Hinzugefügt

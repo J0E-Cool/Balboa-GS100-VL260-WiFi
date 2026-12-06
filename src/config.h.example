@@ -27,6 +27,12 @@
 #define MQTT_HOST     "your-ha-host.local"
 #define MQTT_PORT     1883
 
+// Over-the-air firmware updates (keep this password private)
+#ifndef OTA_HOSTNAME
+#define OTA_HOSTNAME  "balboa-gs100"
+#endif
+#define OTA_PASSWORD  "CHANGE_ME_BEFORE_OTA"
+
 // Optional: MQTT Authentifizierung
 // #define MQTT_USER     "mqtt_user"
 // #define MQTT_PASS     "mqtt_password"
