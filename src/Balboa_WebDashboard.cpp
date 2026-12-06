@@ -4,6 +4,7 @@
 
 #include "Balboa_WebDashboard.h"
 #include "Balboa_MQTT.h"
+#include "FirmwareVersion.h"
 
 BalboaWebDashboard::BalboaWebDashboard(uint16_t port) : server(port) {
 }
@@ -45,6 +46,7 @@ void BalboaWebDashboard::stop() {
 
 String BalboaWebDashboard::getStatusJSON() const {
     String json = "{";
+    json += "\"firmware\":\"" FIRMWARE_VERSION "\",";
     json += "\"temperature\":" + String((int)currentTemp) + ",";
     json += "\"targetTemperature\":" + String((int)targetTemp) + ",";
     json += "\"tempFromSpa\":" + String(tempFromSpa ? "true" : "false") + ",";
@@ -195,6 +197,7 @@ void BalboaWebDashboard::handleMqttConfig() {
     json += "\"broker\":\"" + cfg.broker + "\",";
     json += "\"port\":" + String(cfg.port) + ",";
     json += "\"user\":\"" + cfg.user + "\",";
+    json += "\"hasPassword\":" + String(cfg.pass.length() > 0 ? "true" : "false") + ",";
     json += "\"configured\":" + String(cfg.configured ? "true" : "false") + ",";
     json += "\"connected\":" + String(mqttClient->isConnected() ? "true" : "false") + ",";
     json += "\"state\":" + String(mqttClient->getState());
@@ -213,6 +216,7 @@ void BalboaWebDashboard::handleMqttConfigSave() {
     String pass = server.arg("pass");
 
     broker.trim();
+    user.trim();
     if (broker.length() == 0) {
         server.send(400, "application/json", "{\"error\":\"Broker IP required\"}");
         return;
@@ -225,6 +229,11 @@ void BalboaWebDashboard::handleMqttConfigSave() {
 
     if (broker.startsWith("mqtt://")) {
         broker = broker.substring(7);
+    }
+
+    if ((user.length() > 0) != (pass.length() > 0)) {
+        server.send(400, "application/json", "{\"error\":\"MQTT username and password must either both be set or both be empty\"}");
+        return;
     }
 
     int colonIdx = broker.lastIndexOf(':');

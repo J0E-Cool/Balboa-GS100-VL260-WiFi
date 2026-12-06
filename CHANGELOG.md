@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.1] - 2026-12-06
+
+### Added / Hinzugefügt
+- Firmware-Version in Bootlog, Serial-`INFO`, `/api/status` und Home Assistant Auto-Discovery
+
+### Fixed / Behoben
+- MQTT-Client-ID verwendet jetzt die ESP-Chip-ID, damit mehrere Geräte sich nicht gegenseitig vom Broker trennen
+- Fehlerhafte MQTT-Broker-URLs und unvollständige Zugangsdaten werden in der WebUI abgelehnt
+
 ## [1.0.0] - 2026-03-08
 
 ### Added / Hinzugefügt

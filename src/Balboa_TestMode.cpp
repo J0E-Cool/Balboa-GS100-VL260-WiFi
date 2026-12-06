@@ -1,4 +1,5 @@
 #include "Balboa_TestMode.h"
+#include "FirmwareVersion.h"
 
 BalboaTestMode::BalboaTestMode() {
 }
@@ -191,6 +192,8 @@ void BalboaTestMode::handleCommand(const String& command) {
         Serial.println(getStatus());
     }
     else if (command == "INFO") {
+        Serial.println("Firmware: " FIRMWARE_VERSION);
+        Serial.println("Platform: ESP8266 (Wemos D1 mini)");
         Serial.println(getLastFrameInfo());
     }
     else if (command == "HELP") {

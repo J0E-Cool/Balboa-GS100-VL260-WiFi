@@ -4,6 +4,7 @@
 #include "Balboa_WiFiProvisioning.h"
 #include "Balboa_WebDashboard.h"
 #include "Balboa_MQTT.h"
+#include "FirmwareVersion.h"
 #include "config.h"
 
 /**
@@ -51,7 +52,7 @@ void setup() {
     
     Serial.println("\n\n=== Balboa ESP8266 System Starting ===");
     Serial.println("Platform: ESP8266 (Wemos D1 mini)");
-    Serial.println("Firmware: TestMode + WiFi Provisioning + WebDashboard");
+    Serial.println("Firmware: " FIRMWARE_VERSION);
     
     // Initialize Balboa interface (GPIO pins for buttons)
     Serial.println("\n[System] Initializing Balboa VL260 Interface...");

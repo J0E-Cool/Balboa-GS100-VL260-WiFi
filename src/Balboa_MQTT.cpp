@@ -1,4 +1,5 @@
 #include "Balboa_MQTT.h"
+#include "FirmwareVersion.h"
 #include <ArduinoJson.h>
 
 Balboa_MQTT* Balboa_MQTT::instance = nullptr;
@@ -115,12 +116,13 @@ int Balboa_MQTT::getState() const {
 void Balboa_MQTT::reconnect() {
     Serial.print("[MQTT] Verbinde mit " + config.broker + "...");
 
+    const String clientId = String(NODE_ID) + "-" + String(ESP.getChipId(), HEX);
     bool ok;
     if (config.user.length() > 0 && config.pass.length() > 0) {
-        ok = mqtt.connect(NODE_ID, config.user.c_str(), config.pass.c_str(),
+        ok = mqtt.connect(clientId.c_str(), config.user.c_str(), config.pass.c_str(),
                           "balboa/status", 0, true, "offline");
     } else {
-        ok = mqtt.connect(NODE_ID, "balboa/status", 0, true, "offline");
+        ok = mqtt.connect(clientId.c_str(), "balboa/status", 0, true, "offline");
     }
 
     if (ok) {
@@ -164,7 +166,7 @@ void Balboa_MQTT::publishDiscovery() {
         "\"avty_t\":\"balboa/status\","
         "\"dev\":{\"ids\":[\"balboa_gs100\"],\"name\":\"Balboa GS100 Spa\","
                   "\"mf\":\"Balboa\",\"mdl\":\"GS100/VL260\","
-                  "\"sw\":\"ESP8266-MQTT\"}"
+                  "\"sw\":\"" FIRMWARE_VERSION "\"}"
         "}";
     mqtt.publish(climateTopic.c_str(), climatePayload.c_str(), true);
 
@@ -225,7 +227,7 @@ void Balboa_MQTT::publishDiscoveryEntity(const char* component, const char* obje
         "\"avty_t\":\"balboa/status\","
         "\"dev\":{\"ids\":[\"balboa_gs100\"],\"name\":\"Balboa GS100 Spa\","
                   "\"mf\":\"Balboa\",\"mdl\":\"GS100/VL260\","
-                  "\"sw\":\"ESP8266-MQTT\"}"
+                  "\"sw\":\"" FIRMWARE_VERSION "\"}"
         "}";
     mqtt.publish(topic.c_str(), payload.c_str(), true);
 }
