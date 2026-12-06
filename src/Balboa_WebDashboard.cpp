@@ -196,7 +196,8 @@ void BalboaWebDashboard::handleMqttConfig() {
     json += "\"port\":" + String(cfg.port) + ",";
     json += "\"user\":\"" + cfg.user + "\",";
     json += "\"configured\":" + String(cfg.configured ? "true" : "false") + ",";
-    json += "\"connected\":" + String(mqttClient->isConnected() ? "true" : "false");
+    json += "\"connected\":" + String(mqttClient->isConnected() ? "true" : "false") + ",";
+    json += "\"state\":" + String(mqttClient->getState());
     json += "}";
     server.send(200, "application/json", json);
 }
@@ -216,13 +217,29 @@ void BalboaWebDashboard::handleMqttConfigSave() {
         server.send(400, "application/json", "{\"error\":\"Broker IP required\"}");
         return;
     }
+
+    if (broker.startsWith("http://") || broker.startsWith("https://")) {
+        server.send(400, "application/json", "{\"error\":\"Enter hostname or IP without http:// or https://\"}");
+        return;
+    }
+
+    if (broker.startsWith("mqtt://")) {
+        broker = broker.substring(7);
+    }
+
+    int colonIdx = broker.lastIndexOf(':');
+    if (colonIdx > 0) {
+        String embeddedPort = broker.substring(colonIdx + 1);
+        broker = broker.substring(0, colonIdx);
+        if (portStr.length() == 0) portStr = embeddedPort;
+    }
+
     uint16_t port = portStr.length() > 0 ? (uint16_t)portStr.toInt() : 1883;
     if (port == 0) port = 1883;
 
     if (mqttClient->saveConfig(broker, port, user, pass)) {
         server.send(200, "application/json", "{\"ok\":true}");
         Serial.println("[WebDashboard] MQTT config saved, reconnecting...");
-        mqttClient->begin();  // Reload config and connect
     } else {
         server.send(500, "application/json", "{\"error\":\"Save failed\"}");
     }
@@ -268,6 +285,10 @@ void BalboaWebDashboard::handleMqttConfigPage() {
         "<div style='margin-top:20px'><a href='/'>← Zurück zum Dashboard</a></div>"
         "</div>"
         "<script>"
+        "function stateMsg(s){"
+        "var m={'-4':'Timeout – Broker antwortet nicht','-3':'Verbindung verloren','-2':'TCP-Fehler – Broker nicht erreichbar','-1':'Getrennt','1':'Protokollfehler','2':'Client-ID ungültig','3':'Broker nicht verfügbar','4':'Falsches Passwort','5':'Nicht autorisiert'};"
+        "return m[String(s)]?': '+m[String(s)]:'';"
+        "}"
         "function loadCfg(){"
         "fetch('/api/mqtt/config').then(r=>r.json()).then(d=>{"
         "if(d.broker)document.getElementById('broker').value=d.broker;"
@@ -276,7 +297,7 @@ void BalboaWebDashboard::handleMqttConfigPage() {
         "var cs=document.getElementById('conn-status');"
         "if(d.configured){"
         "cs.innerHTML='<span class=\"indicator '+(d.connected?'ind-on':'ind-off')+'\"></span>'+"
-        "(d.connected?'Verbunden mit '+d.broker:'Nicht verbunden – Broker: '+d.broker);"
+        "(d.connected?'Verbunden mit '+d.broker:'Nicht verbunden (rc='+d.state+stateMsg(d.state)+') &ndash; '+d.broker+':'+d.port);"
         "}else{cs.innerHTML='<span class=\"indicator ind-off\"></span>Nicht konfiguriert';}"
         "}).catch(e=>console.error(e));}"
         "document.getElementById('mqtt-form').onsubmit=function(e){"

@@ -108,6 +108,10 @@ bool Balboa_MQTT::isConnected() const {
     return const_cast<PubSubClient&>(mqtt).connected();
 }
 
+int Balboa_MQTT::getState() const {
+    return const_cast<PubSubClient&>(mqtt).state();
+}
+
 void Balboa_MQTT::reconnect() {
     Serial.print("[MQTT] Verbinde mit " + config.broker + "...");
 

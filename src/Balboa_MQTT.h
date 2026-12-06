@@ -46,6 +46,7 @@ public:
     void onCommand(CommandCallback cb) { commandCallback = cb; }
 
     bool isConnected() const;
+    int getState() const;  // PubSubClient state code (-4..-1, 0=OK, 1..5=error)
 
 private:
     WiFiClient wifiClient;
