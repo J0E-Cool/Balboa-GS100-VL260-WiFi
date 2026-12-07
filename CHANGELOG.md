@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.4] - 2026-12-07
+
+### Fixed / Behoben
+- MQTT-Befehle deaktivieren den Web-Button-Callback nicht mehr; Web- und MQTT-Steuerung bleiben gleichzeitig aktiv
+
 ## [1.0.3] - 2026-12-06
 
 ### Added / Hinzugefügt

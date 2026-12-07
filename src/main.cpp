@@ -143,9 +143,7 @@ void setup() {
                 pendingMqttTargetTemp = 0;
             }
         } else if (dashboard.isRunning()) {
-            // Reuse the existing button handler for LIGHT, JETS, MODE_*
-            dashboard.onButtonPress(nullptr);  // temporarily clear to avoid recursion
-            // Directly handle via spa
+            // Handle MQTT commands directly; keep the WebDashboard callback registered.
             String btn = cmd;
             btn.toUpperCase();
             if (btn == "LIGHT") { spa.pressLight(); }
