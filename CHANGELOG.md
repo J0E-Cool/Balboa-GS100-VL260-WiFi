@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.5] - 2026-12-07
+
+### Fixed / Behoben
+- Initialer Zieltemperaturwert wird nach ausreichend stabilen Spa-Frames aus der Anzeige übernommen statt bis zur ersten Bedienung bei 26°C zu bleiben
+
 ## [1.0.4] - 2026-12-07
 
 ### Fixed / Behoben

@@ -279,6 +279,10 @@ void BalboaVL260_Interface::decodeFrame() {
             if (consecutiveTempFrames < 65535) consecutiveTempFrames++;
             if (consecutiveTempFrames >= TEMP_TRUST_THRESHOLD) {
                 state.temperatureFromSpa = true;
+                if (!targetTempInitialized) {
+                    targetTempInitialized = true;
+                    setManualTargetTemperature(candidateTemp);
+                }
             }
         }
     } else if (inSetModeDetected) {
@@ -823,6 +827,7 @@ void BalboaVL260_Interface::setManualTargetTemperature(int temp) {
     
     if (state.manualTargetTemp != temp) {
         state.manualTargetTemp = temp;
+        targetTempInitialized = true;
         if (debugEnabled) {
             Serial.println("[ManualTemp] Zieltemperatur gesetzt: " + String(temp) + "°C");
         }
