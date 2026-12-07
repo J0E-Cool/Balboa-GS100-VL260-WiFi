@@ -134,6 +134,7 @@ void Balboa_MQTT::reconnect() {
         mqtt.subscribe(MQTT_TOPIC_ROOT "/cmd/jets/set");
         mqtt.subscribe(MQTT_TOPIC_ROOT "/cmd/mode/set");
         mqtt.subscribe(MQTT_TOPIC_ROOT "/cmd/target_temp/set");
+        commandsEnabledAt = millis() + COMMAND_STARTUP_GRACE_MS;
 
         // Publish HA auto-discovery (once per connect)
         publishDiscovery();
@@ -295,6 +296,11 @@ void Balboa_MQTT::mqttCallback(char* topic, byte* payload, unsigned int length) 
     }
 
     Serial.println("[MQTT] Empfangen: " + t + " = " + msg);
+
+    if ((int32_t)(millis() - instance->commandsEnabledAt) < 0) {
+        Serial.println("[MQTT] Kommando während Startschutz ignoriert");
+        return;
+    }
 
     if (t == MQTT_TOPIC_ROOT "/cmd/light/set") {
         instance->commandCallback("LIGHT");

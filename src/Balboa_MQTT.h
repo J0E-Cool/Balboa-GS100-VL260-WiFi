@@ -71,9 +71,11 @@ private:
     CommandCallback commandCallback = nullptr;
 
     uint32_t lastReconnectAttempt = 0;
+    uint32_t commandsEnabledAt = 0;
     bool discoveryPublished = false;
 
     static constexpr uint32_t RECONNECT_INTERVAL_MS = 5000;
+    static constexpr uint32_t COMMAND_STARTUP_GRACE_MS = 3000;
     static constexpr const char* CONFIG_FILE = "/mqtt_config.json";
 
     // Topics
